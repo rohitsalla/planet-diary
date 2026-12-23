@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent } from 'react'
 import { runtime } from '../runtime'
+import { Catch } from '../ui/Catch'
 import { notify, set, useStore } from '../store'
 import './lab.css'
 import { Stage } from './stage'
@@ -70,7 +71,7 @@ export default function Lab({ id }: { id: string }) {
       </div>
       <div className="labpanel" key={id}>
         <h2 ref={title} tabIndex={-1}>{name}</h2>
-        {stage && <Suspense fallback={<p className="quiet" role="status">Opening…</p>}><Body stage={stage} /></Suspense>}
+        {stage && <Catch lab={id}><Suspense fallback={<p className="quiet" role="status">Opening…</p>}><Body stage={stage} /></Suspense></Catch>}
       </div>
       {notice && <p className="notice" role="status">{notice}</p>}
     </div>

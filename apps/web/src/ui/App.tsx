@@ -4,6 +4,7 @@ import type { Body } from '../engine/ephemeris'
 import { formatDate, formatTime, formatWeekday } from '../engine/time'
 import { runtime, SPEEDS, status, useTick } from '../runtime'
 import { get, notify, set, useStore, type Tab } from '../store'
+import { Catch } from './Catch'
 import { Compare } from './Compare'
 import { DiaryPanel } from './DiaryPanel'
 import { FindPanel } from './FindPanel'
@@ -80,7 +81,7 @@ function Main() {
       {notice && !lab && <p className="notice" role="status">{notice}</p>}
       {compare && <Compare c={compare} />}
     </div>
-    {lab && <Suspense fallback={<div className="splash cover"><p role="status">Opening the lab…</p></div>}><Lab id={lab} /></Suspense>}
+    {lab && <Catch lab={lab} cover><Suspense fallback={<div className="splash cover"><p role="status">Opening the lab…</p></div>}><Lab id={lab} /></Suspense></Catch>}
     </>
   )
 }
