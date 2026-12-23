@@ -97,7 +97,17 @@ async function grab(url: string): Promise<Response> {
 }
 const json = async (u: string) => (await grab(u)).json()
 const local = (f: string) => json(new URL(`live/${f}`, document.baseURI).href)
+export interface Nova { id: string; kind: string; ra: number; dec: number; first: number; last: number; sure: number }
+const mjd = (x: unknown) => (n(x) - 40587) * 864e5
+/** Exploding stars found by the Zwicky Transient Facility and sorted by machine, newest first. */
+export function readNovae(d: J): Reading<Nova[]> {
+  const kinds: Record<string, string> = { SNIa: 'Exploding white dwarf', SNII: 'Collapsing giant star' }
+  const v = (d.rows as J[]).map((r) => ({ id: String(r[0]), kind: kinds[r[1]] ?? 'Exploding star', ra: n(r[2]), dec: n(r[3]), first: mjd(r[4]), last: mjd(r[5]), sure: n(r[6]) })).filter((r) => /^ZTF\w+$/.test(r.id) && r.ra >= 0 && r.ra <= 360 && Math.abs(r.dec) <= 90 && r.first > 0)
+  need(v.length, 'supernova')
+  return { value: v, at: Date.parse(d.fetched) }
+}
 export const FEEDS = {
+  novae: async () => readNovae(await local('novae.json')),
   xray: async () => readXray(await json(`${SW}json/goes/primary/xrays-1-day.json`)),
   flares: async () => readFlares(await json(`${SW}json/goes/primary/xray-flares-7-day.json`)),
   kp: async () => readKp(await json(`${SW}products/noaa-planetary-k-index-forecast.json`)),

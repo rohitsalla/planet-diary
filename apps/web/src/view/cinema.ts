@@ -263,19 +263,19 @@ export const STAR_F = `varying vec3 vC; void main(){ float d=length(gl_PointCoor
 export class Textures {
   private got = new Map<string, { t: THREE.Texture | null; wait: ((t: THREE.Texture) => void)[] }>()
   constructor(private ready: () => void) {}
-  get: GetTex = (name, use) => {
+  get = (name: string, use: (t: THREE.Texture) => void, fail?: () => void) => {
     const g = this.got.get(name)
     if (g?.t) return use(g.t)
     if (g) { g.wait.push(use); return }
     const e = { t: null as THREE.Texture | null, wait: [use] }
     this.got.set(name, e)
     new THREE.TextureLoader().load(new URL(`tex/${name}.webp`, document.baseURI).href, (t) => {
-      t.colorSpace = name === 'clouds' ? THREE.NoColorSpace : THREE.SRGBColorSpace
+      t.colorSpace = name === 'clouds' || name === 'continents' ? THREE.NoColorSpace : THREE.SRGBColorSpace
       t.anisotropy = 8
       e.t = t
       e.wait.forEach((f) => f(t))
       this.ready()
-    }, undefined, () => this.got.delete(name))
+    }, undefined, () => { this.got.delete(name); fail?.() })
   }
   destroy() { this.got.forEach((g) => g.t?.dispose()) }
 }

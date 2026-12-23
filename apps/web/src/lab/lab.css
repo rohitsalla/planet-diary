@@ -68,3 +68,14 @@
 .labfacts dt { min-width: 0; overflow-wrap: anywhere; }
 .labfacts dd { flex: none; max-width: 60%; }
 .gfx { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 8px; }
+.kind.fiction { color: #e2a6ff; }
+.verdicts { display: grid; gap: 9px; font-size: 14px; }
+.verdicts li { display: flex; gap: 10px; color: var(--soft); }
+.verdicts b { flex: none; width: 14px; text-align: center; }
+.verdicts strong { color: var(--ink); font-weight: 600; display: block; }
+.bits { font: 12px/1.5 ui-monospace, monospace; color: var(--soft); overflow-wrap: anywhere; max-height: 72px; overflow: hidden; }
+.labpanel label.field input:not([type='file']), .labpanel label.field select { width: 100%; }
+.labpanel input[type='file'] { max-width: 100%; font-size: 13.5px; }
+.paper { width: 100%; height: auto; border-radius: 10px; display: block; }
+.lab nav button i { float: right; font-style: normal; font-size: 12px; line-height: 1.9; color: #7ee2a8; }
+.lab nav p { padding: 0 10px; }

@@ -1,25 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { hover, KM_PER_SUN, orbit, STABLE, stretch } from '../../engine/blackhole'
-import { runtime } from '../../runtime'
 import { GALAXY, NOISE } from '../../view/cinema'
+import { starMap } from '../paint'
 import { Facts, num, Pick, Slider, useScene } from '../parts'
 import type { Stage } from '../stage'
 
 const HOLES: [number, string, string][] = [[10, '10 Suns', 'a collapsed star'], [4.297e6, 'Sagittarius A*', 'the centre of our galaxy'], [6.5e9, 'M87*', 'the first ever photographed']]
-/** The catalogue's bright stars painted on a map, so the hole can bend their light too. */
-function starMap(): THREE.Texture {
-  const c = document.createElement('canvas'); c.width = 4096; c.height = 2048
-  const x = c.getContext('2d')!; x.fillStyle = '#000'; x.fillRect(0, 0, 4096, 2048); x.globalCompositeOperation = 'lighter'
-  runtime.catalog.directions(2461000).forEach((d, i) => {
-    const s = runtime.catalog.stars[i], u = (0.5 + Math.atan2(d[1], d[0]) / (2 * Math.PI)) * 4096, v = (0.5 - Math.asin(d[2]) / Math.PI) * 2048
-    const r = Math.max(0.9, 3.1 - s.mag * 0.42), wide = Math.min(9, 1 / Math.max(0.12, Math.sqrt(1 - d[2] * d[2]))) // stretch near the poles
-    x.fillStyle = `rgba(${s.color},${Math.min(1, Math.max(0.12, 1.15 - s.mag * 0.16))})`
-    x.beginPath(); x.ellipse(u, v, r * wide, r, 0, 0, 7); x.fill()
-  })
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping
-  return t
-}
 const FRAG = `#include <common>
 varying vec2 vP; uniform mat4 inv, cam; uniform sampler2D map, stars; uniform float time, disk, steps, flow;${NOISE}${GALAXY}
 vec3 planck(float T){ vec3 x=14388./(vec3(.61,.55,.465)*T); return 1./(exp(min(x,60.))-1.)*vec3(1.59,2.67,6.17); }

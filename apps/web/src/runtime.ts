@@ -221,9 +221,11 @@ class Runtime {
     const q = new URLSearchParams({ jd: this.jd.toFixed(5), body: a.selected, from: a.observer, view: a.view })
     return `${location.origin}${location.pathname}#${q}`
   }
+  /** An invented world carried by a link, waiting for the world builder to open. */
+  sharedWorld: string | null = null
   private readLink(): number | null {
     const q = new URLSearchParams(location.hash.slice(1))
-    if (q.has('lab')) { set({ lab: q.get('lab') || 'flowers' }); history.replaceState(null, '', location.pathname + location.search); return null }
+    if (q.has('lab')) { this.sharedWorld = q.get('world'); set({ lab: q.get('lab') || 'flowers' }); history.replaceState(null, '', location.pathname + location.search); return null }
     const jd = Number(q.get('jd'))
     if (!q.has('jd') || !Number.isFinite(jd)) return null
     const known = (v: string | null): v is Body => !!v && Object.hasOwn(BODIES, v)

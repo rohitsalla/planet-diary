@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { FEEDS, feed, flareClass, SUN_IMAGES, sunImage, widths, type FeedId } from '../../engine/feeds'
 import { groundFrame } from '../../engine/local'
-import { AU, DEG, fromEcliptic } from '../../engine/sky'
+import { AU, DEG, fromEcliptic, fromRaDec, toEcliptic } from '../../engine/sky'
 import { formatDate, nowJd, unixToJd } from '../../engine/time'
 import { satellite } from '../../engine/tonight'
 import { runtime } from '../../runtime'
@@ -27,18 +27,24 @@ function useFeed<K extends FeedId>(id: K, minutes: number, on = true): { d: Got<
 }
 const Wait = ({ f, what }: { f: { d: unknown; bad: boolean }; what: string }) => f.d ? (f.bad ? <p className="quiet small">Couldn’t refresh just now. Showing the last copy.</p> : null) : f.bad ? <p className="bad small">{what} couldn’t be reached. It will be tried again.</p> : <p className="quiet small" role="status">Loading {what.toLowerCase()}…</p>
 const KIND: Record<string, string> = { Wildfires: '#ff8a3d', Volcanoes: '#ff4d4d', 'Severe Storms': '#7fd4ff', 'Sea and Lake Ice': '#dff3ff' }
+const NOVA: Record<string, string> = { 'Exploding white dwarf': '#8fd3ff', 'Collapsing giant star': '#ff9a5c' }
 const QUAKE = '#ffd84d', ISS = '#7dffb2'
 const on = (lat: number, lon: number, r = 1.006) => { const a = lat / DEG, o = lon / DEG; return [r * Math.cos(a) * Math.cos(o), r * Math.cos(a) * Math.sin(o), r * Math.sin(a)] }
 const DISHES: Record<string, [number, number]> = { Goldstone: [35.43, -116.89], Madrid: [40.43, -4.25], Canberra: [-35.4, 148.98] }
 const LD = 384400 / AU
-type Tab = 'sun' | 'earth' | 'rocks' | 'craft'
+type Tab = 'sun' | 'earth' | 'rocks' | 'craft' | 'novae'
 
 export default function Mission({ stage }: { stage: Stage }) {
   const [tab, setTab] = useState<Tab>('sun')
-  const aurora = useFeed('aurora', 10), quakes = useFeed('quakes', 10), events = useFeed('events', 60), stations = useFeed('stations', 180), dishes = useFeed('dishes', 1, tab === 'craft'), rocks = useFeed('rocks', 720, tab === 'rocks')
+  const aurora = useFeed('aurora', 10), quakes = useFeed('quakes', 10), events = useFeed('events', 60), stations = useFeed('stations', 180), dishes = useFeed('dishes', 1, tab === 'craft'), rocks = useFeed('rocks', 720, tab === 'rocks'), novae = useFeed('novae', 720, tab === 'novae')
   const space = tab === 'rocks', soon = useMemo(() => rocks.d?.value.filter((r) => r.jd > nowJd() - 0.5) ?? [], [rocks.d])
-  useEffect(() => { stage.view(space ? { pos: [0, -13, 15], min: 2, max: 60 } : { pos: [2.4, -1.1, 1.25], min: 1.25, max: 14, spin: true, fov: 40 }) }, [stage, space])
+  useEffect(() => { if (tab === 'novae') return stage.view({ pos: [0.004, -0.009, -0.002], inside: true, fov: 80 }); stage.view(space ? { pos: [0, -13, 15], min: 2, max: 60 } : { pos: [2.4, -1.1, 1.25], min: 1.25, max: 14, spin: true, fov: 40 }) }, [stage, space, tab === 'novae'])
   const error = useScene(stage, async (alive) => {
+    if (tab === 'novae') { // the sky all around, with each new light where it was found
+      stage.galaxy(1.2); const list = novae.d?.value ?? [], at = (r: { ra: number; dec: number }) => toEcliptic(fromRaDec(r.ra, r.dec)).map((v) => v * 40)
+      stage.pins(list.map((r) => ({ at: at(r), color: NOVA[r.kind] ?? '#fff', px: 11 }))); list.forEach((r, i) => { stage.tips.push({ at: at(r), text: `${r.id}\nLikely: ${r.kind.toLowerCase()}\nFirst seen ${ago(r.first)}`, go: () => open(`https://alerce.online/object/${r.id}`, '_blank', 'noopener') }); if (i < 6) stage.labels.push({ at: at(r), text: r.id }) })
+      stage.tick = () => !stage.calm; return
+    }
     const { eph } = runtime, st = new Float64Array(6)
     await eph.ensure(nowJd() - 1, nowJd() + 1)
     if (!alive()) return
@@ -123,11 +129,11 @@ export default function Mission({ stage }: { stage: Stage }) {
       }
       return !stage.calm
     }
-  }, [space, tab === 'craft', aurora.d, quakes.d, events.d, stations.d, dishes.d, soon])
+  }, [space, tab === 'craft', aurora.d, quakes.d, events.d, stations.d, dishes.d, soon, tab === 'novae', novae.d])
   return (
     <>
-      <p className="quiet">{space ? 'Known asteroids passing Earth in the next 60 days.' : 'Earth right now: real sunlight, live aurora, earthquakes, storms, fires and the space stations.'}</p>
-      <Pick legend="Show" value={tab} options={[['sun', 'Sun and aurora'], ['earth', 'Earth'], ['craft', 'Spacecraft'], ['rocks', 'Asteroids']]} onChange={setTab} />
+      <p className="quiet">{space ? 'Known asteroids passing Earth in the next 60 days.' : tab === 'novae' ? 'The newest exploding stars, found in the last weeks. Drag to look around the sky.' : 'Earth right now: real sunlight, live aurora, earthquakes, storms, fires and the space stations.'}</p>
+      <Pick legend="Show" value={tab} options={[['sun', 'Sun and aurora'], ['earth', 'Earth'], ['craft', 'Spacecraft'], ['rocks', 'Asteroids'], ['novae', 'New discoveries']]} onChange={setTab} />
       {error && <p className="bad">{error}</p>}
       {tab === 'sun' && <SunNow aurora={aurora} />}
       {tab === 'earth' && (
@@ -144,6 +150,20 @@ export default function Mission({ stage }: { stage: Stage }) {
         </>
       )}
       {tab === 'craft' && <Craft dishes={dishes} />}
+      {tab === 'novae' && (
+        <>
+          <Wait f={novae} what="New discoveries" />
+          {novae.d && (
+            <>
+              <p className="big">{novae.d.value.length} stars that may have just exploded</p>
+              <Key items={Object.entries(NOVA).map(([k, c]) => [c, k])} />
+              <Facts rows={novae.d.value.slice(0, 10).map((r) => [<a href={`https://alerce.online/object/${r.id}`} target="_blank" rel="noreferrer">{r.id}</a>, <>{ago(r.first)}<br /><small className="quiet">{num(r.sure * 100)}% sure of the kind</small></>])} />
+              <p className="quiet small">A telescope in California photographs the northern sky every two nights, and a computer sorts what changed. These are its guesses, not confirmed discoveries. Most lie in galaxies far too faint to see here. Astronomers and careful amateurs check them.</p>
+              <Source href="https://alerce.online/" name="ALeRCE, from the Zwicky Transient Facility" at={novae.d.at} made="copied" />
+            </>
+          )}
+        </>
+      )}
       {tab === 'rocks' && (
         <>
           <Wait f={rocks} what="Asteroids" />

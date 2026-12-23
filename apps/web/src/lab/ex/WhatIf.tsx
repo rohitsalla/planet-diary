@@ -8,8 +8,8 @@ import { runtime } from '../../runtime'
 import { Facts, num, Pick, Slider, useScene } from '../parts'
 import type { Stage } from '../stage'
 
-type Id = 'none' | 'nojupiter' | 'swap' | 'closer' | 'stretched' | 'stop' | 'rogue' | 'binary'
-const WHAT: [Id, string][] = [['none', 'Nothing changed'], ['nojupiter', 'Jupiter vanishes'], ['swap', 'Jupiter and Saturn swap'], ['closer', 'Earth 10% closer'], ['stretched', 'Earth on a stretched orbit'], ['stop', 'Earth stops'], ['rogue', 'A stray star passes'], ['binary', 'A second Sun']]
+type Id = 'none' | 'nojupiter' | 'swap' | 'closer' | 'stretched' | 'stop' | 'rogue' | 'binary' | 'hole' | 'flung'
+const WHAT: [Id, string][] = [['none', 'Nothing changed'], ['nojupiter', 'Jupiter vanishes'], ['swap', 'Jupiter and Saturn swap'], ['closer', 'Earth 10% closer'], ['stretched', 'Earth on a stretched orbit'], ['stop', 'Earth stops'], ['rogue', 'A stray star passes'], ['binary', 'A second Sun'], ['hole', 'The Sun becomes a black hole'], ['flung', 'Earth is flung away']]
 const E = CAST.indexOf('earth'), J = CAST.indexOf('jupiter'), SA = CAST.indexOf('saturn')
 const TRAIL = 700
 
@@ -20,6 +20,7 @@ function change(w: World, id: Id, sun: number, g: number, speed: number) {
   if (id === 'closer') vec(E, 0.9, 1 / Math.sqrt(0.9))
   if (id === 'stretched') vec(E, 1, 0.75)
   if (id === 'stop') vec(E, 1, 0)
+  if (id === 'flung') vec(E, 1, 1.5)
   const s = w.gm[0]
   if (id === 'rogue') addBody(w, 'Stray star', s * 0.5, [40, -30, 4], [-0.0088, 0.0079, -0.0008], 0.0047)
   if (id === 'binary') { const d = 20, v = Math.sqrt((2 * s) / d); addBody(w, 'Second Sun', s, [d, 0, 0], [0, v, 0], 0.0047) }
@@ -28,6 +29,7 @@ function change(w: World, id: Id, sun: number, g: number, speed: number) {
   w.g = g
   recentre(w)
 }
+const hit0 = (r: Read | null) => !!r?.hit
 interface Read { years: number; orbit: ReturnType<typeof orbitOf>; hit: string | null; dist: number }
 
 export default function WhatIf({ stage }: { stage: Stage }) {
@@ -43,19 +45,20 @@ export default function WhatIf({ stage }: { stage: Stage }) {
     setFirst(orbitOf(w, E))
     change(w, id, sun, g, speed)
     setOn(true)
-    stage.lamp()
+    stage.lamp(); if (id === 'hole') stage.light.lit.value = 0.12
     const place = (i: number, o: Float32Array, at: number) => { const d = [0, 1, 2].map((k) => w.x[3 * i + k] - w.x[k]), q = Math.hypot(...d), f = q > 1e-9 ? q ** -0.45 : 0; for (let k = 0; k < 3; k++) o[at + k] = d[k] * f }
     const things = w.names.flatMap((n, i) => {
       if (i === J && id === 'nojupiter') return []
       const known = n in BODIES, b = (known ? n : 'sun') as Body
-      const ball = stage.ball(b, { sun: 0.09, jupiter: 0.085, saturn: 0.07, uranus: 0.055, neptune: 0.055 }[b as string] ?? 0.04)
+      const dead = n === 'sun' && id === 'hole', ball = dead ? stage.add(new THREE.Mesh(new THREE.SphereGeometry(1, 48, 30), new THREE.MeshBasicMaterial({ color: 0x000000 }))) : stage.ball(b, { sun: 0.09, jupiter: 0.085, saturn: 0.07, uranus: 0.055, neptune: 0.055 }[b as string] ?? 0.04)
+      if (dead) { ball.scale.setScalar(0.05); for (const [q, o] of [[1.3, 0.9], [1.45, 0.4]]) { const c = stage.circle(q * 0.05, '#ffc27a', { width: 1.6, opacity: o }); c.renderOrder = 5 } }
       const buf = new Float32Array(TRAIL * 3), geo = new THREE.BufferGeometry()
       for (let q = 0; q < TRAIL; q++) place(i, buf, 3 * q)
       geo.setAttribute('position', new THREE.BufferAttribute(buf, 3))
       const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: known ? BODIES[b].color : '#ffe2a0', transparent: true, opacity: n === 'earth' ? 0.95 : 0.55 }))
       line.frustumCulled = false
       if (i) stage.add(line)
-      const l = { at: [0, 0, 0] as ArrayLike<number>, text: known ? BODIES[b].name : n, strong: n === 'earth' || !known }
+      const l = { at: [0, 0, 0] as ArrayLike<number>, text: n === 'sun' && id === 'hole' ? 'Black hole, 6 km wide' : known ? BODIES[b].name : n, strong: n === 'earth' || !known }
       stage.labels.push(l)
       return [{ i, ball, buf, geo, l }]
     })
@@ -80,6 +83,7 @@ export default function WhatIf({ stage }: { stage: Stage }) {
     }
   }, [id, sun, g, speed, go])
   const o = r?.orbit, light = o ? 1 / (o.a ** 2 * Math.sqrt(1 - o.e ** 2)) : 0, base = first ? 1 / (first.a ** 2 * Math.sqrt(1 - first.e ** 2)) : 1
+  const near = o && !hit0(r) ? o.a : r?.dist ?? 1, warm = id === 'hole' ? null : 255 * Math.sqrt(1 / near) * (o ? (1 - o.e ** 2) ** -0.125 : 1) + 33 - 273
   const name = (n: string) => (n in BODIES ? (n === 'sun' ? 'the Sun' : BODIES[n as Body].name) : `the ${n.toLowerCase()}`)
   const hit = r?.hit?.split('|').map(name)
   return (
@@ -95,10 +99,10 @@ export default function WhatIf({ stage }: { stage: Stage }) {
       {r && (
         <div>
           <p className="big" role="status">{hit ? `${hit[0].replace(/^the/, 'The')} and ${hit[1]} collide` : !o ? 'Earth is no longer bound to the Sun' : `Earth’s year: ${num(o.year)} days`}</p>
-          <Facts rows={[['Simulated time', `${num(r.years, 1)} years`], ['Earth to Sun now', `${num(r.dist, 2)} AU`], ...(o && !hit ? [['Average distance (half the long axis)', `${num(o.a, 2)} AU`], ['Orbit shape', o.e < 0.05 ? `Nearly round (${num(o.e, 3)})` : o.e < 0.3 ? `Oval (${num(o.e, 2)})` : `Very stretched (${num(o.e, 2)})`], ...(o.e < 0.9 ? [['Sunlight over a year', `${num(light / base * 100)}% of today`]] : [])] as [string, string][] : [])]} />
+          <Facts rows={[['Simulated time', `${num(r.years, 1)} years`], ['Earth’s temperature would settle near', warm === null ? '−230 °C, in darkness' : `${num(warm)} °C`], ['Earth to Sun now', `${num(r.dist, 2)} AU`], ...(o && !hit ? [['Average distance (half the long axis)', `${num(o.a, 2)} AU`], ['Orbit shape', o.e < 0.05 ? `Nearly round (${num(o.e, 3)})` : o.e < 0.3 ? `Oval (${num(o.e, 2)})` : `Very stretched (${num(o.e, 2)})`], ...(o.e < 0.9 ? [['Sunlight over a year', `${num(light / base * 100)}% of today`]] : [])] as [string, string][] : [])]} />
         </div>
       )}
-      <p className="quiet small">Illustrative simulation, started on {formatDate(nowJd(), 'short')}. It uses Newton’s gravity for the Sun and planets only. Sunlight counts distance, not a change in the Sun’s own brightness, or light from a second star. Distances are squeezed so all the planets fit.</p>
+      <p className="quiet small">Illustrative simulation, started on {formatDate(nowJd(), 'short')}. It uses Newton’s gravity for the Sun and planets only. {id === 'hole' && 'With the same mass, a black hole pulls exactly as hard as the Sun did, so nothing is sucked in. '}Temperature counts only the average distance from today’s Sun and today’s air. Sunlight counts distance, not a change in the Sun’s own brightness, or light from a second star. Distances are squeezed so all the planets fit.</p>
     </>
   )
 }

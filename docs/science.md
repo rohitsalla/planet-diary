@@ -18,7 +18,7 @@ These numbers say how faithfully the app follows the model. They are **not** the
 - **Turnarounds** (stations) are zeros of the rate of astrometric ecliptic longitude on the fixed J2000 ecliptic. Stations in right ascension fall on slightly different dates.
 - **Dates** are proleptic Gregorian. Through 2035 they are shown in the visitor's time zone. Later dates are TDB, because leap seconds and time zones that far ahead cannot be known.
 - **Projected** labels dates from 2650 on, where DE440, JPL's model for the present era, ends.
-- **Eclipses** are not implemented. A local horizon and rise and set times exist only in the lab: the birth sky, from 1901 to now, and tonight's sky.
+- **Eclipses** exist only in the lab. A local horizon and rise and set times exist only in the lab: the birth sky, from 1901 to now, and tonight's sky.
 
 ## Find my sky again
 Two measures, both root-mean-square degrees over three bodies:
@@ -45,6 +45,21 @@ The scan uses a speed limit. No body moves faster against the stars than a known
 | Near light speed | Exact aberration, Doppler shift and constant-thrust travel | Textbook 1 g journeys |
 | Other worlds | Published periods, sizes and orbits; quadratic limb darkening; circular orbit. Times are corrected for Earth's distance from the Solar System's centre. | Median transit length within 5% of the published one |
 | Asteroid belt | 43,843 asteroids brighter than H 14.5, on fixed ellipses from epoch JD 2461200.5 | Within 0.02 AU of Horizons on the test dates; drifts over decades |
+| Time machine | Coastlines at 31 ages, blended. The Sun follows published evolution tables (Sackmann et al. 1993; Schröder & Smith 2008). The web of matter uses Zel'dovich's approximation from invented ripples. | Age of the universe and distances for the measured expansion. Land before 600 million years ago, the look of the young Earth, and the endings are invented. |
+| When galaxies collide | Two spread-out masses with drag, and stars that feel both. Drag and spread were tuned so a head-on path merges when published models say. | The merger odds are quick trials over measured errors. They leave out M33 and the Large Magellanic Cloud. |
+| Looking back in time | Light travel time in a flat universe with the measured expansion | Age 13.79 billion years, edge at 45 to 46.5 billion light-years |
+| Eclipses | Shadow geometry on DE441, with light time, for an oblate Earth. City views assume a flat horizon. | NASA's catalogues in four periods between 1901 and 3000: within 1.5 minutes, and two kinds differ, both at the border between types. One extremely faint lunar eclipse in 2027 is missed. The track's place drifts after about 2100, because Earth's rotation can't be known that far ahead. |
+| Plan a mission | Lambert's problem between real planet positions, with a parking orbit at each end. No flybys. | The 2020 window falls within 20 days of 25 July (Perseverance left on the 30th), and the 2026 window within 25 days of 8 November |
+| Save the Earth | An invented asteroid on a two-body orbit. Chance is the share of possible paths that hit. | A DART-sized blow gives the change of speed measured on Dimorphos |
+| Ripples in space | Leading-order inspiral, then the ringing of the final black hole. The sound plays at its true pitch, or higher for small speakers. | Pitch, length and strength of GW150914 |
+| Read the starlight | Known lines matched against the spectrum at every redshift | Survey redshift recovered within 0.6% for every sample but one, whose lines are too weak for this simple match |
+| Hunt for planets | Box search over folded Kepler brightness. A dip counts only if it repeats steadily through the record. | Finds a known planet's period, or half or double it, in all four stars. Five wrong rhythms on Star 1 are all rejected. |
+| Telescope pictures | FITS images read in the browser. Height is brightness. | Sky position of M13 |
+| Through a wormhole | Exact light paths through an Ellis wormhole. No matter known could hold one open. | Rays enter exactly inside the calculated mouth; bending far away is near the published formula |
+| Build a world | Habitable zone from Kopparapu et al. 2013, with simple rules for air, tides, spin, moons and double stars | Earth passes every test; ten bad ideas each fail the right one |
+| Are we alone? | A toy galaxy. Every number about life is a guess. | Settles at Drake's product |
+| Decode a message | Two prime numbers of rows and columns, as in the 1974 Arecibo message. The senders are invented. | Only two widths ever fit |
+| Cosmic birth certificate | The same positions as the rest of the site | |
 
 The "unseen" centuries are unseen by the pattern, not by JPL's model, which supplies the truth in every experiment. Hidden planet is a reconstruction in the same sense: the path of Uranus comes from a model that includes Neptune.
 
@@ -79,7 +94,18 @@ Survey telescopes favour big planets close to their stars, so none of this is a 
 - [Sunspot numbers](https://www.sidc.be/SILSO/INFO/sndtotcsv.php) (64,617 days), WDC-SILSO, CC BY-NC 4.0
 - [Kp index](https://kp.gfz.de/app/files/Kp_ap_Ap_SN_F107_since_1932.txt) (34,689 days), GFZ Potsdam, CC BY 4.0
 
+## Sources for the newer experiments
+Prepared by `jobs/build_more.py`, downloaded in December 2026:
+- [Ancient coastlines](https://gws.gplates.org/reconstruct/coastlines/), model MERDITH2021 (Merdith et al. 2021), CC BY 4.0, every 20 million years to 600
+- [Gravitational-wave catalogue](https://gwosc.org/eventapi/json/GWTC/), GWOSC
+- [Kepler light curves](https://archive.stsci.edu/missions/kepler/lightcurves/), MAST
+- [SDSS DR17 spectra](https://dr17.sdss.org/)
+- Images from [SkyView](https://skyview.gsfc.nasa.gov/): M51 in SDSS r, M13 in 2MASS J
+- [Solar](https://eclipse.gsfc.nasa.gov/SEcat5/SEcatalog.html) and [lunar](https://eclipse.gsfc.nasa.gov/LEcat5/LEcatalog.html) eclipse catalogues, used only as a check
+
+New supernovae come from [ALeRCE](https://api.alerce.online/) once a day. They are a computer's guess from the first few nights, often unconfirmed, and each shows how sure it is.
+
 ## Illustrative parts
-In the lab: the surfaces of other worlds and their stars, the black hole's gas, aurora height, and how far a planet floats in front of its star.
+In the lab: every experiment marked "Imagined", the look of the young Earth and of the asteroid, the size of the grid's ripples, the surfaces of other worlds and their stars, the black hole's gas, aurora height, and how far a planet floats in front of its star.
 
 The whole of *What if?*. The swirl while jumping between dates, planet surface maps, globe rotation, and the "distances squeezed" and "globes enlarged" modes. The caption under the 3D view always says which are on.

@@ -32,3 +32,9 @@ await save('planets.json', 300, async () => {
     return [r.pl_name, r.hostname, num(r.ra, 8), num(r.dec, 8), num(r.sy_vmag, 4), num(r.sy_dist, 4), num(r.pl_orbper, 12), num(r.pl_orbpererr1, 3), num(r.pl_tranmid, 13), num(r.pl_tranmiderr1, 3), num(r.pl_trandur, 4), num(k, 4), num(a, 4), num(r.pl_imppar, 3), num(r.pl_rade, 3), num(r.st_teff, 4), num(r.st_rad, 3), num(r.pl_eqt, 4), r.disc_year]
   }).filter((r) => r[12] > 1 && r[11] > 0 && r[11] < 0.3).sort((x, y) => x[4] - y[4])
 })
+await save('novae.json', 5, async () => {
+  const [a, b] = await Promise.all(['SNIa', 'SNII'].map((c) => get(`https://api.alerce.online/ztf/v1/objects/?classifier=lc_classifier&page_size=30&order_by=firstmjd&order_mode=DESC&class=${c}`)))
+  // name, kind, right ascension, declination, first and last seen (MJD), how sure the classifier is
+  // An older name means the spot has flared before, so it isn't a star that just exploded.
+  return [...a.items, ...b.items].filter((r) => /^ZTF\w+$/.test(r.oid) && r.probability >= 0.3 && r.oid.slice(3, 5) === new Date((r.firstmjd - 40587) * 864e5).toISOString().slice(2, 4)).map((r) => [r.oid, r.class, num(r.meanra, 8), num(r.meandec, 8), num(r.firstmjd, 10), num(r.lastmjd, 10), num(r.probability, 3)]).sort((x, y) => y[4] - x[4]).slice(0, 40)
+})

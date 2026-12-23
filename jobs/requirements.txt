@@ -4,3 +4,4 @@ skyfield==1.55
 OpenEXR==3.5.5
 pillow==13.0.0
 scipy==1.18.1
+astropy==8.0.3

@@ -45,6 +45,8 @@ export function SciencePanel() {
         <li>Planet surface maps by <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, resized</li>
         <li>Nearby stars in the lab from the <a href="https://github.com/astronexus/HYG-Database">HYG database</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, trimmed to 130 light-years; cities from <a href="https://www.geonames.org/">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
         <li>Milky Way: <a href="https://svs.gsfc.nasa.gov/4851">NASA/Goddard Scientific Visualization Studio</a>. Deep-sky objects: <a href="https://github.com/mattiaverga/OpenNGC">OpenNGC</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, trimmed</li>
+        <li>Ancient coastlines from <a href="https://gws.gplates.org/">GPlates</a> (Merdith et al. 2021), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Black-hole mergers from <a href="https://gwosc.org/">GWOSC</a>, star brightness from NASA’s Kepler, spectra and images from SDSS and 2MASS.</li>
+        <li>New supernovae from <a href="https://alerce.science/">ALeRCE</a>, copied once a day. Eclipses checked against <a href="https://eclipse.gsfc.nasa.gov/">NASA’s catalogues</a>.</li>
         <li>Live lab pages read NOAA, USGS, NASA, CelesTrak and Launch Library directly from your browser. Each names its source and how fresh it is.</li>
         <li>Leap seconds from IERS via IANA, earlier clock offsets from USNO</li>
       </ul>

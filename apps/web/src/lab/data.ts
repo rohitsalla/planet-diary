@@ -1,6 +1,9 @@
 // Files the lab needs, fetched once and only when an experiment asks for them.
 import { decodeBelt } from '../engine/belt'
 import { messier } from '../engine/tonight'
+import type { Curve } from '../engine/lightcurve'
+import type { Spectrum } from '../engine/spectra'
+import type { Merger } from '../engine/waves'
 import { decodeCurves, decodeNights, type PatternMeta } from '../engine/patterns'
 
 const V = '?v=1' // change when the .bin files change: saved copies are kept for good
@@ -31,3 +34,17 @@ export const nearStars = once<NearStar[]>(async () => {
   const d = await ok(await fetch(at('near.json') + V)).json() as [string, number, number, number, number, number, number, number][]
   return d.map(([name, x, y, z, ly, mag, bv, p]) => ({ name, at: [x, y, z], ly, mag, bv, proper: !!p }))
 })
+
+export const mergers = once<(Merger & { known: boolean })[]>(async () => {
+  const d = await ok(await fetch(at('waves.json') + V)).json() as [string, number, number, number, number, number, number, number, number][]
+  return d.map(([name, year, m1, m2, left, mpc, z, snr, k]) => ({ name, year, m1, m2, left, mpc, z, snr, known: !!k }))
+})
+/** Four stars as Kepler measured them for four years. */
+export const starlight = once<Curve[]>(async () => {
+  const b = await unzip('kepler.bin'), v = new DataView(b.buffer, b.byteOffset), n = v.getUint32(0, true), h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))) as (Curve & { n: number })[]
+  let o = 4 + n
+  return h.map((c) => { const f = new Int16Array(c.n); for (let i = 0; i < c.n; i++) f[i] = v.getInt16(o + 2 * i, true); o += 2 * c.n; return { ...c, f } })
+})
+export const spectra = once<Spectrum[]>(async () => (await ok(await fetch(at('spectra.json') + V))).json())
+const picture = (f: string) => once(async () => { const b = await unzip(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer })
+export const m51 = picture('m51.fits.gz.bin'), m13 = picture('m13.fits.gz.bin')
