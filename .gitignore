@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.bsp
+__pycache__/
+.venv/
