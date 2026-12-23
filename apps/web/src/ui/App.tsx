@@ -101,7 +101,7 @@ function Hero() {
       <p className="date"><span>{formatWeekday(t.jd)}</span>{formatDate(t.jd)}</p>
       <p className="clock"><b className={t.live ? 'live' : ''}>{how}</b> {formatTime(t.jd, t.live)} <span title={st.why}>{t.travelling ? 'Illustrative' : st.word}</span></p>
       <div className="row">
-        <button className="btn primary" onClick={() => set({ lab: 'flowers' })}>Open the lab</button>
+        <button className="btn primary" onClick={() => set({ lab: 'mission' })}>Open the lab</button>
         <button className="btn" onClick={() => set({ tab: 'diary', draft: true })}>Save this sky</button>
         <button className="btn" onClick={() => void share()}>Copy link</button>
       </div>

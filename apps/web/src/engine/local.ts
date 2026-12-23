@@ -21,6 +21,11 @@ export function sidereal(jd: number): number {
   const ut = jdToUnix(jd) / 86400 + UNIX_JD - J2000, t = ut / 36525
   return 280.46061837 + 360.98564736629 * ut + 0.000387933 * t * t - (t * t * t) / 38710000
 }
+/** Turns J2000 axes into axes fixed to the ground: x at 0° longitude, z at the north pole. */
+export function groundFrame(jd: number): (v: ArrayLike<number>) => Vec {
+  const P = precession(jd), a = sidereal(jd) / DEG, c = Math.cos(a), s = Math.sin(a)
+  return (v) => { const q = mul(P, v); return [c * q[0] + s * q[1], -s * q[0] + c * q[1], q[2]] }
+}
 export interface Frame { rot: Mat; site: Vec; obs: Float64Array }
 /** Rotation from J2000 axes to (east, north, up), and where the observer is, Sun-centred. */
 export function horizonFrame(eph: Ephemeris, jd: number, p: { lat: number; lon: number }): Frame {
@@ -76,6 +81,12 @@ export function clockToJd(zone: string, y: number, m: number, d: number, hh: num
   const hits = [...new Set([offset(zone, wall - 86400), offset(zone, wall + 86400)])].map((o) => wall - o).filter((u) => Math.abs(offset(zone, u) - (wall - u)) < 1).sort((a, b) => a - b)
   if (!hits.length) return { jd: unixToJd(wall - offset(zone, wall - 86400)), note: 'Clocks jumped forward at that moment, so that time was skipped. The next valid time is used.' }
   return { jd: unixToJd(hits[0]), note: hits.length > 1 ? 'Clocks went back that night, so that time happened twice. The first one is used.' : '' }
+}
+/** Midnight at the end of the local day that holds jd; before noon, the midnight just gone, so the night you are in is shown. */
+export function calendarFrom(zone: string, jd: number): number {
+  const p = Object.fromEntries(partsIn(zone).formatToParts(new Date(jdToUnix(jd) * 1000)).map((x) => [x.type, Number(x.value)]))
+  const day = calendarToJd(p.year, p.month, p.day) + (p.hour < 9 ? 0 : 1), d = new Date((day - UNIX_JD) * 864e5)
+  return clockToJd(zone, d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 0, 0).jd
 }
 export const clockIn = (zone: string, jd: number, o: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }) =>
   new Intl.DateTimeFormat('en-GB', { ...o, timeZone: zone }).format(new Date(jdToUnix(jd) * 1000))

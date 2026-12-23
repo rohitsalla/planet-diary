@@ -4,10 +4,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { Line2 } from 'three/examples/jsm/lines/Line2.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
-import { BODIES } from '../bodies'
 import type { Body } from '../engine/ephemeris'
 import type { Catalog } from '../view/catalog'
-import { glowTexture } from '../view/space3d'
+import { Cine, corona, dress, globe, halo, lamp, milkyWay, ringMesh, SPACE, STAR_F, STAR_V, sunSurface, Textures } from '../view/cinema'
 
 export type P3 = [number, number, number]
 export interface Label { at: ArrayLike<number>; text: string; strong?: boolean; dy?: number }
@@ -25,13 +24,22 @@ export class Stage {
   onPlane: ((p: THREE.Vector3, phase: 'down' | 'move' | 'up') => boolean) | null = null
   /** Nearest point of a big cloud under the pointer. */
   cloud: { pos: Float32Array; text: (i: number) => string; go: (i: number) => void } | null = null
+  /** Radius of an opaque globe at the origin that hides labels behind it. */
+  solid = 0
   dirty = true
   readonly cam = new THREE.PerspectiveCamera(45, 1, 0.001, 5000)
   readonly sky = new THREE.Group()
   readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   private gl: THREE.WebGLRenderer
   private scene = new THREE.Scene()
-  private fill = new THREE.AmbientLight(0xdfe6ff, 2.6)
+  readonly light = lamp()
+  readonly tex = new Textures(() => { this.dirty = true })
+  readonly cine: Cine
+  /** Most pixels per CSS pixel, for scenes that are heavy to draw. */
+  sharp = 2
+  private way!: THREE.Mesh
+  private stars!: THREE.Points
+  private going = false
   private controls: OrbitControls
   private raf = 0
   private last = 0
@@ -39,22 +47,21 @@ export class Stage {
   private mouse: { x: number; y: number } | null = null
   private down = { x: 0, y: 0, plane: false }
   private hot: Tip | null = null
-  private tex = new Map<string, THREE.Texture>()
-  private glow = glowTexture()
   private home: View = { pos: [0, -5, 3] }
   private inside = false
   private lineMats = new Set<LineMaterial>()
   private off: (() => void)[] = []
 
   constructor(private cv: HTMLCanvasElement, private over: HTMLCanvasElement, catalog: Catalog) {
-    this.gl = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true })
-    this.gl.setClearColor(0x070c26)
+    this.gl = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance', logarithmicDepthBuffer: true })
+    this.gl.setClearColor(SPACE)
+    this.cine = new Cine(this.gl, () => this.gl.render(this.scene, this.cam))
     this.ctx = over.getContext('2d')!
     this.cam.up.set(0, 0, 1)
     this.controls = new OrbitControls(this.cam, cv)
     Object.assign(this.controls, { enablePan: false, enableDamping: !this.calm, dampingFactor: 0.07, rotateSpeed: 0.6, autoRotateSpeed: 0.35 })
     this.controls.addEventListener('change', () => { this.dirty = true })
-    this.scene.add(this.root, this.sky, this.fill)
+    this.scene.add(this.root, this.sky)
     const dirs = catalog.directions(2461000), p = new Float32Array(dirs.length * 3), c = new Float32Array(dirs.length * 3), z = new Float32Array(dirs.length)
     dirs.forEach((d, i) => {
       p.set(d, 3 * i)
@@ -62,11 +69,15 @@ export class Stage {
       s.color.split(',').forEach((v, j) => { c[3 * i + j] = (Number(v) / 255) * k })
       z[i] = Math.max(1.5, 5.6 - s.mag * 0.85)
     })
-    const stars = dots(p, c, z)
-    ;(stars.material as THREE.ShaderMaterial).depthTest = false
-    stars.renderOrder = -10
-    stars.scale.setScalar(1500)
-    this.sky.add(stars)
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('size', new THREE.BufferAttribute(z, 1))
+    this.stars = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { k: { value: 1 } }, vertexColors: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: STAR_V, fragmentShader: STAR_F }))
+    this.stars.frustumCulled = false
+    this.stars.renderOrder = -10
+    this.stars.scale.setScalar(1500)
+    this.way = milkyWay(this.tex.get, 0.8)
+    this.way.scale.setScalar(1600)
+    this.sky.add(this.way, this.stars)
     this.listen()
     this.raf = requestAnimationFrame(this.frame)
   }
@@ -75,8 +86,8 @@ export class Stage {
     this.off.forEach((f) => f())
     this.clear()
     this.controls.dispose()
-    this.tex.forEach((t) => t.dispose())
-    this.glow.dispose()
+    this.tex.destroy(); this.cine.destroy()
+    for (const o of [this.way, this.stars]) { o.geometry.dispose(); (o.material as THREE.Material).dispose() }
     this.gl.dispose()
   }
   clear() {
@@ -85,11 +96,18 @@ export class Stage {
     this.sky.visible = true
     this.sky.quaternion.identity()
     this.starSize(1)
-    this.fill.intensity = 2.6
-    this.gl.setClearColor(0x070c26)
+    this.light.lit.value = 0
+    this.sharp = 2
+    this.solid = 0
+    this.cine.glow(0.45)
+    this.galaxy(1)
+    this.gl.setClearColor(SPACE)
     this.dirty = true
   }
-  starSize(k: number) { ((this.sky.children[0] as THREE.Points).material as THREE.ShaderMaterial).uniforms.k.value = k * Math.min(devicePixelRatio || 1, 2) }
+  private starK = 1
+  starSize(k: number) { this.starK = k; this.dirty = true }
+  /** How strongly the Milky Way shows; 0 hides it, as in daylight. */
+  galaxy(k: number) { this.way.visible = k > 0; (this.way.material as THREE.ShaderMaterial).uniforms.k.value = 0.8 * k; this.dirty = true }
   backdrop(hex: number) { this.gl.setClearColor(hex); this.dirty = true }
   drop(o: THREE.Object3D | null | undefined) {
     if (!o) return
@@ -132,42 +150,18 @@ export class Stage {
 
   // ---- Things to put on the stage -------------------------------------------------
   add<T extends THREE.Object3D>(o: T): T { this.root.add(o); this.dirty = true; return o }
-  ball(b: Body, r: number, at: ArrayLike<number> = [0, 0, 0]): THREE.Mesh {
-    const lit = b !== 'sun'
-    const m = new THREE.MeshStandardMaterial({ color: BODIES[b].color, roughness: 1, metalness: 0 })
-    const mat = lit ? m : new THREE.MeshBasicMaterial({ color: 0xffe2a0 })
-    const o = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 26).rotateX(Math.PI / 2), mat)
+  ball(b: Body, r: number, at: ArrayLike<number> = [0, 0, 0], fine = false): THREE.Mesh {
+    const m = b === 'sun' ? sunSurface(this.light) : globe(b, this.light), geo = new THREE.SphereGeometry(1, fine ? 128 : 48, fine ? 80 : 30).rotateX(Math.PI / 2)
+    const o = new THREE.Mesh(geo, m), air = halo(b, this.light)
     o.scale.setScalar(r)
     o.position.set(at[0], at[1], at[2])
-    if (b !== 'pluto') this.texture(b, (t) => { mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true })
-    if (b === 'saturn') {
-      const g = new THREE.RingGeometry(1.24, 2.33, 96, 1), pos = g.attributes.position, uv = g.attributes.uv
-      for (let i = 0; i < pos.count; i++) uv.setXY(i, (Math.hypot(pos.getX(i), pos.getY(i)) - 1.24) / 1.09, 0.5)
-      const rm = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, color: 0xe6dcc4 })
-      const ring = new THREE.Mesh(g, rm)
-      ring.rotation.x = 0.46
-      this.texture('ring', (t) => { rm.map = t; rm.needsUpdate = true })
-      o.add(ring)
-    }
-    if (b === 'sun') {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }))
-      s.scale.setScalar(9)
-      o.add(s)
-    }
+    if (b === 'sun') { this.tex.get('sun', (t) => { m.uniforms.map.value = t; m.uniforms.hasMap.value = 1 }); o.add(corona(this.light, 5)) } else dress(b, m, this.tex.get, fine)
+    if (air) { const h = new THREE.Mesh(geo, air); h.scale.setScalar(1.12); o.add(h) }
+    if (b === 'saturn') { const ring = ringMesh(this.light, this.tex.get); o.add(ring); o.rotation.x = 0.46 }
     return this.add(o)
   }
-  /** Light from a point (the Sun); without it the globes are lit evenly. */
-  lamp(at: P3 = [0, 0, 0], power = 2.8) { this.fill.intensity = 0.55; const l = new THREE.PointLight(0xfff2dc, power, 0, 0); l.position.set(...at); return this.add(l) }
-  private texture(name: string, use: (t: THREE.Texture) => void) {
-    const got = this.tex.get(name)
-    if (got) return use(got)
-    new THREE.TextureLoader().load(new URL(`tex/${name}.webp`, document.baseURI).href, (t) => {
-      t.colorSpace = THREE.SRGBColorSpace
-      this.tex.set(name, t)
-      use(t)
-      this.dirty = true
-    })
-  }
+  /** Light the globes from a point (the Sun); without it they are lit evenly. */
+  lamp(at: ArrayLike<number> = [0, 0, 0]) { this.light.lit.value = 1; this.light.sun.value.set(at[0], at[1], at[2]); this.dirty = true }
   line(pts: ArrayLike<number>, color: string | number, o: LineOpts = {}): Line2 {
     const g = new LineGeometry()
     g.setPositions(pts as number[])
@@ -192,15 +186,38 @@ export class Stage {
     return this.add(dots(pos, c, new Float32Array(n).fill(size)))
   }
   /** A flat marker that always faces the viewer: a ring for predictions, a disc for the truth. */
-  marker(at: ArrayLike<number>, color: string, px: number, hollow = false): THREE.Points {
+  marker(at: ArrayLike<number>, color: string, px: number, hollow: boolean | 'thin' = false): THREE.Points {
     const o = this.dots(Float32Array.from([at[0], at[1], at[2]]), color, px)
     const m = o.material as THREE.ShaderMaterial
-    m.uniforms.hollow.value = hollow ? 1 : 0
+    m.uniforms.hollow.value = hollow === 'thin' ? 2 : hollow ? 1 : 0
     m.uniforms.flatten.value = 1
     m.blending = THREE.NormalBlending
     m.depthTest = false
     o.renderOrder = 5
     return o
+  }
+  /** Pulsing dots that sit on a globe and are hidden by it. */
+  pins(rows: { at: ArrayLike<number>; color: string; px: number }[]) {
+    const n = rows.length, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), c = new Float32Array(n * 3), s = new Float32Array(n * 2), k = new THREE.Color()
+    rows.forEach((r, i) => { p.set([r.at[0], r.at[1], r.at[2]], 3 * i); k.set(r.color); c.set([k.r, k.g, k.b], 3 * i); s.set([r.px, (i * 0.37) % 1], 2 * i) })
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('hue', new THREE.BufferAttribute(c, 3)); g.setAttribute('sp', new THREE.BufferAttribute(s, 2))
+    const m = new THREE.ShaderMaterial({ uniforms: { time: this.light.time, k: { value: Math.min(devicePixelRatio || 1, 2) } }, transparent: true, depthWrite: false,
+      vertexShader: `#include <common>
+        #include <logdepthbuf_pars_vertex>
+        attribute vec3 hue; attribute vec2 sp; varying vec3 vC; varying float vP; uniform float k; void main(){ vC=hue; vP=sp.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_PointSize=sp.x*2.4*k;
+        #include <logdepthbuf_vertex>
+        }`,
+      fragmentShader: `#include <common>
+        #include <logdepthbuf_pars_fragment>
+        varying vec3 vC; varying float vP; uniform float time; void main(){
+        #include <logdepthbuf_fragment>
+        float d=length(gl_PointCoord-.5)*2., w=fract(time*.45+vP); float core=smoothstep(.36,.27,d), ring=smoothstep(.1,0.,abs(d-.3-.65*w))*(1.-w)*.9; float a=max(core,ring); if(a<.01) discard;
+        gl_FragColor=vec4(vC*(core*1.6+.6),a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        }` })
+    const o = new THREE.Points(g, m); o.frustumCulled = false; o.renderOrder = 4
+    return this.add(o)
   }
   move(o: THREE.Points, at: ArrayLike<number>) { const a = o.geometry.attributes.position as THREE.BufferAttribute; a.setXYZ(0, at[0], at[1], at[2]); a.needsUpdate = true; this.dirty = true }
 
@@ -237,6 +254,10 @@ export class Stage {
     on('wheel', (e) => { this.controls.autoRotate = false; if (this.inside) { e.preventDefault(); this.zoom(Math.exp(-e.deltaY * 0.0012)) } }, { passive: false })
   }
   private project(v: ArrayLike<number>, out: THREE.Vector3): boolean {
+    if (this.solid) {
+      const c = this.cam.position, d = [v[0] - c.x, v[1] - c.y, v[2] - c.z], n = Math.hypot(d[0], d[1], d[2]), t = -(c.x * d[0] + c.y * d[1] + c.z * d[2]) / n
+      if (t < n && c.lengthSq() - t * t < this.solid ** 2) return false
+    }
     out.set(v[0], v[1], v[2]).project(this.cam)
     if (out.z > 1 || out.z < -1) return false
     out.x = ((out.x + 1) / 2) * this.cv.clientWidth
@@ -262,9 +283,9 @@ export class Stage {
   private resize() {
     const w = this.cv.clientWidth, h = this.cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2)
     if (!w || !h) return
-    if (this.cv.width !== Math.round(w * d) || this.cv.height !== Math.round(h * d)) {
-      this.gl.setPixelRatio(d)
-      this.gl.setSize(w, h, false)
+    const px = this.cine.size(w, h, d, this.sharp)
+    ;(this.stars.material as THREE.ShaderMaterial).uniforms.k.value = px * this.starK
+    if (this.over.width !== Math.round(w * d) || this.over.height !== Math.round(h * d)) {
       this.over.width = Math.round(w * d); this.over.height = Math.round(h * d)
       this.dirty = true
     }
@@ -281,10 +302,12 @@ export class Stage {
     this.resize()
     this.controls.update()
     if (this.tick?.(dt)) this.dirty = true
-    if (!this.dirty) return
+    if (!this.calm) this.light.time.value += dt
+    if (!this.dirty) { this.going = false; return }
     this.dirty = false
     this.sky.position.copy(this.cam.position)
-    this.gl.render(this.scene, this.cam)
+    this.cine.render(this.going)
+    this.going = true
     this.hover()
     this.write()
   }
@@ -337,9 +360,10 @@ function dots(pos: Float32Array, col: Float32Array, size: Float32Array) {
       void main(){
       #include <logdepthbuf_fragment>
       float d=length(gl_PointCoord-.5)*2.; float a;
-      if(flatten>.5){ a=smoothstep(1.,.86,d); if(hollow>.5) a*=smoothstep(.6,.74,d); if(a<.02) discard; }
+      if(flatten>.5){ a=smoothstep(1.,.86,d); if(hollow>.5) a*=smoothstep(.6,.74,d); if(hollow>1.5) a*=smoothstep(.84,.9,d); if(a<.02) discard; }
       else a=smoothstep(1.,.35,d);
       gl_FragColor=vec4(flatten>.5?vC:vC*a, a);
+      #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }`,
   })

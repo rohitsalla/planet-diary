@@ -44,10 +44,11 @@ export default function BirthSky({ stage }: { stage: Stage }) {
     const rot = new THREE.Matrix4().makeBasis(...(cols.map((c) => new THREE.Vector3(...c)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]))
     stage.sky.quaternion.setFromRotationMatrix(rot)
     const at = (body: Body) => seenFrom(eph, f, body, jd).v, sun = at('sun'), alt = azAlt(sun)[1]
-    stage.backdrop(alt > 0 ? mixHex(0x2a4a86, 0x3566ad, Math.min(1, alt / 30)) : alt > -18 ? mixHex(0x070c26, 0x2a4a86, (1 + alt / 18) ** 1.6) : 0x070c26)
+    stage.backdrop(alt > 0 ? mixHex(0x2a4a86, 0x3566ad, Math.min(1, alt / 30)) : alt > -18 ? mixHex(0x02040c, 0x2a4a86, (1 + alt / 18) ** 1.6) : 0x02040c)
     const showStars = stars || alt < -6
     stage.sky.visible = showStars
     stage.starSize(1.7)
+    stage.galaxy(alt > -8 ? 0 : 1.3 * Math.min(1, (-8 - alt) / 10))
     if (showStars) {
       const d = catalog.directions(jd), seg: number[] = []
       for (const [, l] of catalog.lines) for (const s of l) seg.push(d[s][0] * 900, d[s][1] * 900, d[s][2] * 900)
@@ -57,7 +58,7 @@ export default function BirthSky({ stage }: { stage: Stage }) {
       stage.add(lines)
       for (const [i, name] of catalog.names) if (catalog.stars[i].mag < 1.6) { const v = toHorizon(f, fromEcliptic(d[i])); if (v[2] > 0.02) stage.labels.push({ at: v.map((x) => x * 900), text: name }) }
     }
-    const ground = stage.add(new THREE.Mesh(new THREE.SphereGeometry(800, 48, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0b1026, side: THREE.DoubleSide, transparent: true, opacity: 0.97, depthWrite: false })))
+    const ground = stage.add(new THREE.Mesh(new THREE.SphereGeometry(800, 48, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x05070f, side: THREE.DoubleSide, transparent: true, opacity: 0.97, depthWrite: false })))
     ground.renderOrder = -5
     stage.circle(10, '#c6d3ff', { width: 1.6, opacity: 0.6 })
     WIND.forEach((w, i) => { if (i % 2 === 0) stage.labels.push({ at: [10 * Math.sin((i * Math.PI) / 4), 10 * Math.cos((i * Math.PI) / 4), -0.35], text: w[0].toUpperCase() + w.slice(1), strong: true }) })
@@ -65,7 +66,7 @@ export default function BirthSky({ stage }: { stage: Stage }) {
     const road: number[] = []
     for (let i = 0; i <= 120; i++) { const v = toHorizon(f, fromEcliptic([Math.cos(i * 0.05236), Math.sin(i * 0.05236), 0])); if (v[2] > 0) road.push(...v.map((x) => x * 10)); else if (road.length > 3) { stage.line(road, PLAIN, { width: 1.2, opacity: 0.4 }); road.length = 0 } else road.length = 0 }
     if (road.length > 3) stage.line(road, PLAIN, { width: 1.2, opacity: 0.4 })
-    stage.lamp([sun[0] * 3000, sun[1] * 3000, sun[2] * 3000], 3)
+    stage.lamp([sun[0] * 3000, sun[1] * 3000, sun[2] * 3000])
     const up: Out['up'] = [], down: Body[] = []
     for (const body of ALL) {
       if (body === 'earth' || body === 'pluto') continue

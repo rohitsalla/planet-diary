@@ -80,19 +80,29 @@ export const goToMap = (jd: number) => { set({ lab: null }); void runtime.jump(j
 export const num = (x: number, d = 0) => x.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d })
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-export function BirthForm({ withPlace }: { withPlace: boolean }) {
-  const b = useBirth(), id = useId()
-  const [v, setV] = useState({ d: b.example ? '' : String(b.d), m: b.m, y: b.example ? '' : String(b.y), t: b.time })
-  const [place, setPlace] = useState(b.place), [q, setQ] = useState(b.example ? '' : b.place.name), [open, setOpen] = useState(false), [bad, setBad] = useState('')
-  const list = useLoad(cities), box = useRef<HTMLDivElement>(null)
+export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+export function CitySearch({ label, q, setQ, choose }: { label: string; q: string; setQ: (q: string) => void; choose: (c: City) => void }) {
+  const id = useId(), [open, setOpen] = useState(false), list = useLoad(cities), box = useRef<HTMLDivElement>(null)
   const region = useMemo(() => new Intl.DisplayNames(['en'], { type: 'region' }), [])
   const hits = useMemo(() => {
     const k = fold(q.trim())
     if (!open || k.length < 2 || !Array.isArray(list)) return []
     return list.filter((c) => fold(c.name).startsWith(k) || fold(c.plain).startsWith(k)).slice(0, 7)
   }, [q, open, list])
-  const choose = (c: City) => { setPlace(c); setQ(c.name); setOpen(false); setBad('') }
+  const take = (c: City) => { choose(c); setOpen(false) }
+  return (
+    <div className="field city" ref={box} onBlur={(e) => { if (!box.current?.contains(e.relatedTarget as Node)) setOpen(false) }}>
+      <label htmlFor={id}>{label}</label>
+      <input id={id} value={q} autoComplete="off" placeholder="Type a city" onFocus={(e) => e.target.select()} onChange={(e) => { setQ(e.target.value); setOpen(true) }} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false) } if (e.key === 'Enter' && hits.length) { e.preventDefault(); take(hits[0]) } }} />
+      {open && q.trim().length > 1 && <ul>{hits.map((c, i) => <li key={i}><button type="button" onClick={() => take(c)}>{c.name}<small>{region.of(c.country)}</small></button></li>)}{!hits.length && <li className="quiet small">{Array.isArray(list) ? 'No city by that name. Try the nearest large one.' : list === 'failed' ? 'The city list couldn’t be downloaded.' : 'Loading cities…'}</li>}</ul>}
+    </div>
+  )
+}
+export function BirthForm({ withPlace }: { withPlace: boolean }) {
+  const b = useBirth()
+  const [v, setV] = useState({ d: b.example ? '' : String(b.d), m: b.m, y: b.example ? '' : String(b.y), t: b.time })
+  const [place, setPlace] = useState(b.place), [q, setQ] = useState(b.example ? '' : b.place.name), [bad, setBad] = useState('')
+  const choose = (c: City) => { setPlace(c); setQ(c.name); setBad('') }
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const y = Number(v.y), d = Number(v.d), days = new Date(Date.UTC(2000 + (y % 400), v.m, 0)).getUTCDate(), last = new Date().getFullYear()
@@ -113,13 +123,7 @@ export function BirthForm({ withPlace }: { withPlace: boolean }) {
         <label>Year<input inputMode="numeric" maxLength={4} placeholder="2000" value={v.y} onChange={(e) => setV({ ...v, y: e.target.value })} /></label>
         <label>Time<input type="time" value={v.t} onChange={(e) => setV({ ...v, t: e.target.value })} /></label>
       </div>
-      {withPlace && (
-        <div className="field city" ref={box} onBlur={(e) => { if (!box.current?.contains(e.relatedTarget as Node)) setOpen(false) }}>
-          <label htmlFor={id}>Birthplace</label>
-          <input id={id} value={q} autoComplete="off" placeholder="Type a city" onChange={(e) => { setQ(e.target.value); setOpen(true) }} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false) } if (e.key === 'Enter' && hits.length) { e.preventDefault(); choose(hits[0]) } }} />
-          {open && q.trim().length > 1 && <ul>{hits.map((c, i) => <li key={i}><button type="button" onClick={() => choose(c)}>{c.name}<small>{region.of(c.country)}</small></button></li>)}{!hits.length && <li className="quiet small">{Array.isArray(list) ? 'No city by that name. Try the nearest large one.' : list === 'failed' ? 'The city list couldn’t be downloaded.' : 'Loading cities…'}</li>}</ul>}
-        </div>
-      )}
+      {withPlace && <CitySearch label="Birthplace" q={q} setQ={setQ} choose={choose} />}
       {bad && <p className="bad small" role="alert">{bad}</p>}
       <button className="btn primary">Use this moment</button>
       <p className="quiet small">{b.example ? 'Showing an example until you enter yours. ' : b.note ? `${b.note} ` : ''}Your details stay in this browser tab.</p>

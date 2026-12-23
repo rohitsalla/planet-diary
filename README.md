@@ -2,7 +2,7 @@
 
 See where the planets are now, travel to any date from 1900 to 7026, save a night that matters to you, and find the next time the sky lines up the same way.
 
-It runs entirely in the browser: no account, no server, and the diary never leaves your device.
+It runs entirely in the browser: no account, and the diary never leaves your device. The live pages ask public agencies such as NASA and NOAA for data directly, so those sites see an ordinary web request from you.
 
 ## What it does
 - **3D Solar System** you can rotate, zoom and fly through, live or at up to 10 years a second, forwards or backwards
@@ -10,7 +10,11 @@ It runs entirely in the browser: no account, no server, and the diary never leav
 - **5,000 years of time travel** on real JPL DE441 positions
 - **Find my sky again**: pick a night and three bodies, search up to 5,000 years, and compare the two skies with a slider
 - **Mars turnarounds**: replay 2024–25 and see the next ones
-- **The lab**: ten 3D experiments. Find repeating cycles and test them on centuries they never saw, bet against them, see 24,000 skies as one shape, list planet meetings, find Neptune from Uranus alone, change gravity, and see your birth sky, your age in every planet's years and how far your light has travelled
+- **The lab**: 17 3D experiments
+  - *Live now*: the Sun, aurora, earthquakes, storms, fires, space stations, NASA's dishes, launches and passing asteroids; and what to look at tonight from your city
+  - *Deep space*: a ray-traced black hole, the sky near light speed, planets crossing other stars, and 43,843 real asteroids
+  - *What the data says*: a search of public catalogues for hidden patterns, each tested against chance and on data it had not seen
+  - *Patterns and predictions*: find repeating cycles and test them on centuries they never saw, bet against them, see 24,000 skies as one shape, list planet meetings, find Neptune from Uranus alone, change gravity, and see your birth sky, your age in every planet's years and how far your light has travelled
 - **Diary** stored in the browser, with export and import
 
 Accuracy, conventions and limits are in [docs/science.md](docs/science.md).
@@ -27,11 +31,13 @@ npm run dev
 | Path | Contents |
 |---|---|
 | `apps/web/src/engine` | Time scales, ephemeris reader, sky geometry, searches |
-| `apps/web/src/lab` | The lab: one shared 3D stage and ten experiments |
+| `apps/web/src/lab` | The lab: one shared 3D stage and 17 experiments |
 | `apps/web/src/view` | 3D scene, sky band, comparison chart |
 | `apps/web/src/ui` | Panels and controls |
 | `apps/web/public/eph` | Packed DE441, 24 MB in 45-year pieces, loaded as needed |
-| `apps/web/public/pat` | Cycle curves, sample nights, cities and nearby stars, 2.5 MB, loaded only by the lab |
+| `apps/web/public/live` | Asteroid passes and exoplanets, refreshed once a day by the deploy workflow |
+| `apps/web/scripts` | The daily refresh |
+| `apps/web/public/pat` | Cycle curves, sample nights, cities, nearby stars, asteroids, deep-sky objects and search results, loaded only by the lab |
 | `jobs` | Scripts that build the data and reference fixtures |
 | `data/manifests` | Source URLs, checksums and coverage |
 
@@ -47,6 +53,8 @@ The lab's files come from the same kernels, plus `cities15000.zip` from [GeoName
 python jobs/build_patterns.py de441_part-1.bsp de441_part-2.bsp
 python jobs/build_places.py cities15000.zip hygdata_v41.csv
 ```
+The asteroid belt, sky pictures and pattern search have their own scripts: `jobs/build_belt.py`, `jobs/build_cinema.py` and `jobs/hunt.py`. Each says at the top what it needs; the source links are in [docs/science.md](docs/science.md).
+
 If a `.bin` file changes, raise `V` in `apps/web/src/lab/data.ts` so browsers fetch the new one.
 
 ## Credits
@@ -56,5 +64,12 @@ If a `.bin` file changes, raise `V` in `apps/web/src/lab/data.ts` so browsers fe
 - Planet surface maps: [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), resized and recompressed
 - Nearby stars: [HYG database](https://github.com/astronexus/HYG-Database) by David Nash, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `near.json` is a trimmed copy and stays under that licence.
 - Cities: [GeoNames](https://www.geonames.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Milky Way: [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851), NASA/Goddard Space Flight Center Scientific Visualization Studio
+- Deep-sky objects: [OpenNGC](https://github.com/mattiaverga/OpenNGC) by Mattia Verga, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `messier.json` is a trimmed copy and stays under that licence.
+- Asteroids, close approaches and fireballs: [JPL Solar System Dynamics](https://ssd-api.jpl.nasa.gov/)
+- Exoplanets: [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/), operated by Caltech under contract with NASA
+- Live data: [NOAA SWPC](https://www.swpc.noaa.gov/), [USGS](https://earthquake.usgs.gov/), [NASA EONET](https://eonet.gsfc.nasa.gov/), [NASA Deep Space Network](https://eyes.nasa.gov/dsn/), [Launch Library 2](https://thespacedevs.com/llapi), [CelesTrak](https://celestrak.org/)
+- Sunspot numbers: [WDC-SILSO](https://www.sidc.be/SILSO/), Royal Observatory of Belgium, Brussels, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Kp index: [GFZ Potsdam](https://kp.gfz.de/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only results worked out from them are included here.
+- Satellite positions: [satellite.js](https://github.com/shashwatak/satellite-js), MIT
 - Leap seconds: IERS via IANA. Historic ΔT: US Naval Observatory.
 - Fonts: Newsreader and Instrument Sans, SIL Open Font License

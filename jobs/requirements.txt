@@ -1,3 +1,6 @@
 jplephem==2.24
 numpy==2.5.5
 skyfield==1.55
+OpenEXR==3.5.5
+pillow==13.0.0
+scipy==1.18.1

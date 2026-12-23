@@ -18,7 +18,7 @@ These numbers say how faithfully the app follows the model. They are **not** the
 - **Turnarounds** (stations) are zeros of the rate of astrometric ecliptic longitude on the fixed J2000 ecliptic. Stations in right ascension fall on slightly different dates.
 - **Dates** are proleptic Gregorian. Through 2035 they are shown in the visitor's time zone. Later dates are TDB, because leap seconds and time zones that far ahead cannot be known.
 - **Projected** labels dates from 2650 on, where DE440, JPL's model for the present era, ends.
-- **Eclipses** are not implemented. A local horizon and rise and set times exist only in the lab's birth sky, for 1901 to now.
+- **Eclipses** are not implemented. A local horizon and rise and set times exist only in the lab: the birth sky, from 1901 to now, and tonight's sky.
 
 ## Find my sky again
 Two measures, both root-mean-square degrees over three bodies:
@@ -39,8 +39,47 @@ The scan uses a speed limit. No body moves faster against the stars than a known
 | Your birth sky | IAU 1976 precession, mean sidereal time from UTC, topocentric parallax, light time and annual aberration. No nutation. Refraction only in rise and set times. Clock times use each city's own time zone history. | Horizons altitude and azimuth, 4 cities, 4 dates, 4 bodies: worst 0.16 arcminute |
 | Your life in orbits | Turns of true heliocentric longitude since birth | Returning longitude matches to 0.00001° |
 | Your light | Distances from the HYG catalogue, one light-year a year. Stars are drawn at their 2000 positions. | |
+| Mission control | Readings as published. Space stations by SGP4 from CelesTrak orbits. | Station positions against Skyfield, within 0.1° |
+| What's up tonight | Topocentric altitude with a simple brightness model for each planet, twilight limits and airmass | Twilight within 20 seconds of Skyfield. Planet magnitudes within 0.35, except Saturn, whose rings are not modelled fully |
+| Black hole | Schwarzschild light paths traced per pixel, camera hovering, gas on circular orbits with Doppler and gravitational shift. No spin. | Bending and time dilation against the exact formulas |
+| Near light speed | Exact aberration, Doppler shift and constant-thrust travel | Textbook 1 g journeys |
+| Other worlds | Published periods, sizes and orbits; quadratic limb darkening; circular orbit. Times are corrected for Earth's distance from the Solar System's centre. | Median transit length within 5% of the published one |
+| Asteroid belt | 43,843 asteroids brighter than H 14.5, on fixed ellipses from epoch JD 2461200.5 | Within 0.02 AU of Horizons on the test dates; drifts over decades |
 
 The "unseen" centuries are unseen by the pattern, not by JPL's model, which supplies the truth in every experiment. Hidden planet is a reconstruction in the same sense: the path of Uranus comes from a model that includes Neptune.
 
+## The pattern search
+`jobs/hunt.py` writes `finds.json`. Every pattern is learned on one part of a record and scored on another.
+
+**Do planets affect the Sun or Earth?** Six records were compared with 28 clocks (the time of year, the Moon and the planets), 168 pairs in all. Each rhythm was learned on the first half of a record and scored on the second. Chance was measured with wrong clocks running 4 to 30% fast or slow, and the limit allows for testing many pairs (false discovery rate).
+
+- 15 pairs looked good before that correction, where luck alone gives about 8. Seven survived it.
+- All seven belong to small asteroids or magnetic storms, and follow the time of year, the Moon's phase, or planet angles that stop standing out once those two are removed. The asteroid ones mostly reflect when telescopes can see.
+- With seasons and Moon phase removed, one pair is left: small asteroids and Saturn's place beside the Sun. Saturn returns there every 378 days, so this is probably leftover season. It is not evidence that Saturn does anything.
+- Nothing linked a planet to sunspots, magnetic storms or earthquakes. An effect too weak for this test could still exist.
+
+**Rules other worlds follow**
+
+| Pattern | Learned on | Checked on | Already known? |
+|---|---|---|---|
+| Dip in planet sizes, Sun-like stars | 1.86 Earth radii, 2,237 planets found by 2017. Shallow. | 1.79, 1,399 found since. Deeper than all 1,000 smoothed copies. | Yes, Fulton et al. 2017 |
+| Pairs pile up just outside period ratios 1.5 and 2 | 49 against 21, and 35 against 11 | 26 against 6, and 24 against 7 | Yes, from Kepler |
+| Neighbouring planets have similar sizes | correlation 0.62 | 0.58 | Yes, Weiss et al. 2018 |
+| Gaps in the asteroid belt at 3:1, 5:2, 7:3 and 2:1 with Jupiter | a random half | the other half | Yes, Kirkwood 1866 |
+| Magnetic storms repeat after 27 days | correlation 0.32 | 0.40 | Yes, the Sun's rotation |
+
+**Missing planets.** Where one gap in a system is about twice its neighbours, a planet is guessed in the middle. Hiding 146 known planets one at a time, the rule spoke up 50 times with a median error of 5.3% in period; a random place in the same gap gives 25.6%. That test flatters the rule, because it only uses gaps that did hold a planet. Applied to what was known in each past year it named 38 seats, and one has been filled: Kepler-20 g, predicted at 38.98 days and found at 34.94. The 37 systems listed now are guesses, not discoveries.
+
+Survey telescopes favour big planets close to their stars, so none of this is a fair count of the galaxy.
+
+**Sources**, downloaded in December 2026:
+- [Exoplanets](https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=csv&query=select+pl_name,hostname,sy_pnum,discoverymethod,disc_year,pl_orbper,pl_rade,pl_bmasse,pl_orbeccen,pl_orbsmax,pl_eqt,st_teff,st_rad,st_mass,st_met,sy_dist,tran_flag+from+pscomppars) (6,488), NASA Exoplanet Archive
+- [Asteroid orbits](https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html) with H under 14.5 (53,554), [close approaches](https://ssd-api.jpl.nasa.gov/doc/cad.html) within 0.05 AU, 1900 to 2100 (44,491), and [fireballs](https://ssd-api.jpl.nasa.gov/doc/fireball.html) (1,074), JPL
+- [Earthquakes](https://earthquake.usgs.gov/fdsnws/event/1/) of magnitude 6 and up since 1900 (14,495), USGS
+- [Sunspot numbers](https://www.sidc.be/SILSO/INFO/sndtotcsv.php) (64,617 days), WDC-SILSO, CC BY-NC 4.0
+- [Kp index](https://kp.gfz.de/app/files/Kp_ap_Ap_SN_F107_since_1932.txt) (34,689 days), GFZ Potsdam, CC BY 4.0
+
 ## Illustrative parts
+In the lab: the surfaces of other worlds and their stars, the black hole's gas, aurora height, and how far a planet floats in front of its star.
+
 The whole of *What if?*. The swirl while jumping between dates, planet surface maps, globe rotation, and the "distances squeezed" and "globes enlarged" modes. The caption under the 3D view always says which are on.

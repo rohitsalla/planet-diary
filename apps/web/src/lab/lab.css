@@ -59,3 +59,12 @@
   .labpanel { border-left: 0; border-top: 1px solid var(--line); padding: 16px 16px 40px; }
   .labpanel h2 { font-size: 25px; }
 }
+.sunpic { margin: 0; display: grid; gap: 8px; }
+.sunpic img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 14px; background: #000; display: block; }
+.kind { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--soft); margin-top: -8px; }
+.kind::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.kind.live { color: #7ee2a8; }
+.labfacts dt small, .labfacts dd small { font-size: 12.5px; }
+.labfacts dt { min-width: 0; overflow-wrap: anywhere; }
+.labfacts dd { flex: none; max-width: 60%; }
+.gfx { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 8px; }

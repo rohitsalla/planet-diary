@@ -8,6 +8,7 @@ import { ACCENT, ALL, BODIES, ORBITING } from '../bodies'
 import type { Body, Ephemeris } from '../engine/ephemeris'
 import { AU, cross, DEG, dot, lonLat, norm, wrap180, type Vec } from '../engine/sky'
 import type { Catalog } from './catalog'
+import { Cine, corona, dress, globe, halo, lamp, milkyWay, ringMesh, SPACE, STAR_F, STAR_V, sunSurface, Textures } from './cinema'
 import { drawGlobe, drawMoon, drawSun, fit, label, type Ctx } from './draw'
 import { lookAt, type Snapshot } from './snapshot'
 import { Track } from './track'
@@ -39,7 +40,6 @@ const SPIN: Record<Body, [number, number, number, number]> = {
   uranus: [257.311, -15.175, 203.81, -501.1600928], neptune: [299.36, 43.46, 249.978, 541.1397757],
   pluto: [132.993, -6.163, 302.695, 56.3625225],
 }
-const AIR: Partial<Record<Body, [number, number]>> = { earth: [0x5fa8ff, 1], venus: [0xffe2a8, 0.7], mars: [0xff9a6a, 0.35], jupiter: [0xffd9ae, 0.35], saturn: [0xffe7b8, 0.3], uranus: [0xa8f4f4, 0.6], neptune: [0x7f9dff, 0.7] }
 
 const ease = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2)
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -80,40 +80,6 @@ class FatLine {
   }
 }
 
-export function glowTexture() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 256
-  const x = c.getContext('2d')!, g = x.createRadialGradient(128, 128, 0, 128, 128, 128)
-  g.addColorStop(0, 'rgba(255,236,190,1)'); g.addColorStop(0.13, 'rgba(255,214,140,.62)'); g.addColorStop(0.3, 'rgba(255,176,92,.2)')
-  g.addColorStop(0.6, 'rgba(255,150,80,.05)'); g.addColorStop(1, 'rgba(255,140,70,0)')
-  x.fillStyle = g; x.fillRect(0, 0, 256, 256)
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
-
-const AIR_VERT = `
-#include <common>
-#include <logdepthbuf_pars_vertex>
-varying vec3 vN; varying vec3 vP; varying vec3 vL; uniform vec3 sun;
-void main(){
-  vec4 w = modelMatrix * vec4(position,1.); vec4 mv = viewMatrix * w;
-  vN = normalize(normalMatrix * normal); vP = -mv.xyz;
-  vL = (viewMatrix * vec4(normalize(sun - modelMatrix[3].xyz), 0.)).xyz;
-  gl_Position = projectionMatrix * mv;
-  #include <logdepthbuf_vertex>
-}`
-const AIR_FRAG = `
-#include <common>
-#include <logdepthbuf_pars_fragment>
-varying vec3 vN; varying vec3 vP; varying vec3 vL; uniform vec3 color; uniform float power;
-void main(){
-  #include <logdepthbuf_fragment>
-  float rim = clamp(dot(-normalize(vN), normalize(vP)) / .45, 0., 1.);
-  float lit = clamp(dot(-normalize(vN), -normalize(vL)) * .8 + .55, 0., 1.);
-  gl_FragColor = vec4(color * pow(rim, 2.6) * lit * power, 1.);
-}`
-
 export class Space3D {
   dirty = true
   private gl: THREE.WebGLRenderer
@@ -123,9 +89,13 @@ export class Space3D {
   private backCam = new THREE.PerspectiveCamera(42, 1, 0.1, 1000)
   private controls: OrbitControls
   private balls = {} as Record<Body, THREE.Mesh>
-  private airs: { mat: THREE.ShaderMaterial }[] = []
-  private glow: THREE.Sprite
-  private light = new THREE.PointLight(0xfff2dc, 3.1, 0, 0)
+  private glow: THREE.Mesh
+  private lamp = lamp()
+  private tex = new Textures(() => { this.dirty = true })
+  private fineEarth = false
+  private cine: Cine
+  private going = false
+  private opening = false
   private orbits = {} as Record<Body, FatLine>
   private sight = new FatLine(SIGHT_N, 1.9)
   private starGeo = new THREE.BufferGeometry()
@@ -158,9 +128,10 @@ export class Space3D {
 
   constructor(private cv: HTMLCanvasElement, private over: HTMLCanvasElement, private catalog: Catalog, eph: Ephemeris,
     private pick: (b: Body, fly: boolean) => void, private calm: boolean) {
-    this.gl = new THREE.WebGLRenderer({ canvas: cv, antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' })
+    this.gl = new THREE.WebGLRenderer({ canvas: cv, antialias: false, logarithmicDepthBuffer: true, powerPreference: 'high-performance' })
     this.gl.autoClear = false
-    this.gl.setClearColor(0x070c26)
+    this.gl.setClearColor(SPACE)
+    this.cine = new Cine(this.gl, () => this.paint())
     this.track = new Track(eph, () => { this.dirty = true })
     for (const c of [this.cam, this.backCam]) c.up.set(0, 0, 1)
     this.cam.position.set(4.2, -8.2, 5.4)
@@ -168,43 +139,19 @@ export class Space3D {
     Object.assign(this.controls, { enablePan: false, enableDamping: !calm, dampingFactor: 0.07, rotateSpeed: 0.62, zoomSpeed: 0.8, autoRotate: !calm, autoRotateSpeed: 0.22 })
     this.controls.addEventListener('change', () => { this.dirty = true })
 
-    const loader = new THREE.TextureLoader()
-    const tex = (name: string, use: (t: THREE.Texture) => void) =>
-      loader.load(new URL(`tex/${name}.webp`, document.baseURI).href, (t) => {
-        t.colorSpace = THREE.SRGBColorSpace
-        t.anisotropy = 4
-        use(t)
-        this.dirty = true
-      })
-    const ball = new THREE.SphereGeometry(1, 64, 40).rotateX(Math.PI / 2) // north along +z, map centre along +x
+    const ball = new THREE.SphereGeometry(1, 96, 60).rotateX(Math.PI / 2) // north along +z, map centre along +x
     for (const b of ALL) {
-      const flat = new THREE.Color(BODIES[b].color)
-      const mat = b === 'sun' ? new THREE.MeshBasicMaterial({ color: 0xffd98a }) : new THREE.MeshStandardMaterial({ color: flat, roughness: 1, metalness: 0 })
+      const mat = b === 'sun' ? sunSurface(this.lamp) : globe(b, this.lamp)
       const m = (this.balls[b] = new THREE.Mesh(ball, mat))
-      m.matrixAutoUpdate = true
       this.scene.add(m)
-      if (b !== 'pluto') tex(b, (t) => { mat.map = t; mat.color.set(b === 'sun' ? 0xfff0cc : 0xffffff); mat.needsUpdate = true })
-      const air = AIR[b]
-      if (air) {
-        const am = new THREE.ShaderMaterial({
-          uniforms: { color: { value: new THREE.Color(air[0]) }, power: { value: air[1] }, sun: { value: this.light.position } },
-          vertexShader: AIR_VERT, fragmentShader: AIR_FRAG, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        })
-        const shell = new THREE.Mesh(ball, am)
-        shell.scale.setScalar(1.12)
-        m.add(shell)
-        this.airs.push({ mat: am })
-      }
+      if (b === 'sun') this.tex.get('sun', (t) => { mat.uniforms.map.value = t; mat.uniforms.hasMap.value = 1 })
+      else dress(b, mat, this.tex.get)
+      const air = halo(b, this.lamp)
+      if (air) { const shell = new THREE.Mesh(ball, air); shell.scale.setScalar(1.12); m.add(shell) }
     }
-    const ring = new THREE.RingGeometry(1.24, 2.33, 128, 1)
-    const pos = ring.attributes.position, uv = ring.attributes.uv
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, (Math.hypot(pos.getX(i), pos.getY(i)) - 1.24) / 1.09, 0.5)
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xcdbb94, side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false })
-    this.balls.saturn.add(new THREE.Mesh(ring, ringMat))
-    tex('ring', (t) => { ringMat.map = t; ringMat.color.set(0xe6dcc4); ringMat.opacity = 0.95; ringMat.needsUpdate = true })
-
-    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }))
-    this.scene.add(this.glow, this.light, new THREE.AmbientLight(0x9fb2f0, 0.5))
+    this.balls.saturn.add(ringMesh(this.lamp, this.tex.get))
+    this.glow = corona(this.lamp)
+    this.scene.add(this.glow)
     for (const b of ORBITING) { this.orbits[b] = new FatLine(ORBIT_N, 1.5); this.scene.add(this.orbits[b].mesh) }
     this.scene.add(this.sight.mesh)
 
@@ -219,8 +166,7 @@ export class Space3D {
     this.starGeo.setAttribute('size', new THREE.BufferAttribute(size, 1))
     this.starMat = new THREE.ShaderMaterial({
       uniforms: { k: { value: 1 } }, vertexColors: true, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: 'attribute float size; varying vec3 vC; uniform float k; void main(){ vC=color; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_PointSize=size*k; }',
-      fragmentShader: 'varying vec3 vC; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.0,d); gl_FragColor=vec4(vC*(a*a*1.5+smoothstep(.45,.2,d)*.5),1.); }',
+      vertexShader: STAR_V, fragmentShader: STAR_F,
     })
     const pts = new THREE.Points(this.starGeo, this.starMat)
     pts.frustumCulled = false
@@ -229,7 +175,9 @@ export class Space3D {
     lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.pairs.length * 3), 3))
     this.lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x8ea6f2, transparent: true, opacity: 0.32, depthTest: false }))
     this.lines.frustumCulled = false
-    this.back.add(this.lines, pts)
+    const way = milkyWay(this.tex.get)
+    way.scale.setScalar(400)
+    this.back.add(way, this.lines, pts)
     this.listen()
   }
 
@@ -240,6 +188,7 @@ export class Space3D {
       this.off.push(() => cv.removeEventListener(k, f))
     }
     on('pointerdown', (e) => {
+      if (this.opening && this.flight) { this.opening = false; this.flight.dur = Math.min(this.flight.dur, 0.6 + this.flight.t * this.flight.dur); this.dirty = true }
       if (!this.fingers.size) this.travel = 0
       this.fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY })
       if (this.view === 'sky') cv.setPointerCapture(e.pointerId)
@@ -284,7 +233,15 @@ export class Space3D {
     this.off.forEach((f) => f())
     this.controls.dispose()
     this.scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); const t = m.material as THREE.Material | undefined; t?.dispose?.() })
+    this.tex.destroy(); this.cine.destroy()
     this.gl.dispose()
+  }
+  private paint() {
+    this.gl.clear()
+    this.gl.render(this.back, this.backCam)
+    if (this.view === 'sky') return
+    this.gl.clearDepth()
+    this.gl.render(this.scene, this.cam)
   }
   private zoomSky(k: number) { this.skyFov = Math.min(95, Math.max(8, this.skyFov * k)); this.dirty = true }
   zoomBy(k: number) {
@@ -335,17 +292,16 @@ export class Space3D {
     if (!f) return
     const { ctx, w, h, dpr } = f
     ctx.clearRect(0, 0, w, h)
-    if (this.gl.getPixelRatio() !== dpr) this.gl.setPixelRatio(dpr)
-    const have = this.gl.getSize(new THREE.Vector2())
-    if (have.x !== w || have.y !== h) this.gl.setSize(w, h, false)
+    const px = this.cine.size(w, h, dpr)
+    if (!this.calm) this.lamp.time.value += dt
     this.cam.aspect = this.backCam.aspect = w / h
-    this.starMat.uniforms.k.value = dpr * Math.min(1.15, Math.max(0.85, Math.min(w, h) / 620)) * (o.view === 'sky' ? 1.75 : 1.3)
+    this.starMat.uniforms.k.value = px * Math.min(1.15, Math.max(0.85, Math.min(w, h) / 620)) * (o.view === 'sky' ? 1.75 : 1.3)
     this.setStars(s.jd)
     this.controls.enabled = o.view === 'space'
     this.lines.visible = o.constellations || o.view === 'sky'
-    this.gl.clear()
     if (o.view === 'sky') this.drawSky(ctx, s, o, w, h, dt)
     else this.drawSpace(ctx, s, o, w, h, dt)
+    this.going = this.dirty
   }
 
   // ---- Space ----------------------------------------------------------------
@@ -369,13 +325,20 @@ export class Space3D {
     if (key !== this.focusKey) {
       const first = this.focusKey === '' && !this.touched
       this.focusKey = key
-      this.flight = { from: [...this.origin], dist0: this.cam.position.length(), dist1: focus === 'sun' ? overview : rf * (focus === 'earth' ? 9 : focus === 'saturn' ? 9 : 6.2), t: 0, dur: this.calm || first ? 0.001 : 1.5 }
+      this.flight = { from: [...this.origin], dist0: this.cam.position.length(), dist1: focus === 'sun' ? overview : rf * (focus === 'earth' ? 9 : focus === 'saturn' ? 9 : 6.2), t: 0, dur: this.calm ? 0.001 : first ? 5.5 : 1.5 }
+      if (first && !this.calm) { this.flight.dist0 = overview * 0.16; this.cam.position.set(-2.2, -5.2, 0.75).setLength(this.flight.dist0); this.opening = true }
     }
     if (this.flight) {
       const fl = this.flight
       fl.t = Math.min(1, fl.t + dt / fl.dur)
       const e = ease(fl.t)
       this.origin = [0, 1, 2].map((i) => mix(fl.from[i], aim[i], e)) as Vec
+      if (this.opening) {
+        // Open low and close to the Sun, then rise until the planets are all in view.
+        const lift = mix(0.09, 0.52, e), turn = mix(-2.35, -1.1, e)
+        this.cam.position.set(Math.cos(lift) * Math.cos(turn), Math.cos(lift) * Math.sin(turn), Math.sin(lift))
+        if (fl.t >= 1) this.opening = false
+      }
       this.cam.position.setLength(mixLog(fl.dist0, fl.dist1, e))
       if (fl.t >= 1) this.flight = null
     } else this.origin = aim
@@ -417,10 +380,11 @@ export class Space3D {
       const [x, y] = screen(p)
       if (z > 0) spots.push({ body: b, x, y, z, r: (r / z / (2 * tan)) * h })
     }
-    this.light.position.set(...where.sun)
+    this.lamp.sun.value.set(...where.sun)
     this.glow.position.set(...where.sun)
-    this.glow.scale.setScalar(rad.sun * mix(9, 11, this.sizeT))
-    this.airs.forEach(({ mat }) => (mat.uniformsNeedUpdate = true))
+    this.glow.scale.setScalar(rad.sun)
+    const near = spots.find((p) => p.body === 'earth'), sunSpot = spots.find((p) => p.body === 'sun')
+    if (!this.fineEarth && near && near.r > 90) { this.fineEarth = true; dress('earth', this.balls.earth.material as THREE.ShaderMaterial, this.tex.get, true) }
 
     const calm = 1 - s.travelling
     if (this.tinted !== o.selected) {
@@ -469,18 +433,19 @@ export class Space3D {
       this.sight.commit(true)
     }
 
-    this.gl.render(this.back, this.backCam)
-    this.gl.clearDepth()
-    this.gl.render(this.scene, this.cam)
+    this.cine.render(this.going)
 
     if (o.constellations) this.constellationNames(ctx, s.jd, this.backCam, w, h)
     this.spots = spots.sort((a, b) => b.z - a.z)
+    ctx.globalAlpha = this.opening && this.flight ? Math.max(0, this.flight.t * 2.5 - 1.5) : 1
     this.spaceLabels(ctx, spots, o, w, h)
+    ctx.globalAlpha = 1
     const sel = spots.find((p) => p.body === o.selected)
     if (end && sel && o.against && !s.travelling && Math.hypot(end[0] - sel.x, end[1] - sel.y) > sel.r + 70)
       label(ctx, `towards ${o.against}`, end[0], end[1] + 14, 'rgba(255,207,144,.95)', 12.5, 500)
     if (o.trueDistances && !this.flight && !this.morphing) this.scaleBar(ctx, h / (2 * tan * dist), w, h)
-    if (this.flight || this.morphing || this.controls.autoRotate) this.dirty = true
+    // The Sun keeps churning while it is large enough to see.
+    if (this.flight || this.morphing || this.controls.autoRotate || (!this.calm && ((sunSpot && sunSpot.r > 24) || (near && near.r > 90)))) this.dirty = true
   }
 
   private focusPoint(s: Snapshot, b: Body, o: SceneOptions): Vec {
@@ -533,7 +498,7 @@ export class Space3D {
       if (body === 'sun' && !hot && r < 26) { taken.push([x - r, y - r, x + r, y + r]); continue }
       if (body === 'moon' && !hot && earth && earth.r < 12) continue
       const reach = body === 'saturn' && r > 5 ? r * 1.5 : r
-      if (hot && r < Math.min(w, h) * 0.2) { ctx.strokeStyle = ACCENT; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, (body === 'saturn' ? r * 2.35 : r) + 6, 0, 7); ctx.stroke() }
+      if (hot && !(o.follow && r > 40) && r < Math.min(w, h) * 0.2) { ctx.strokeStyle = ACCENT; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, (body === 'saturn' ? r * 2.35 : r) + 6, 0, 7); ctx.stroke() }
       const ly = Math.min(h - 14, y + reach + (hot ? 19 : 12)), lw = BODIES[body].name.length * 3.7 + 4
       const box = [x - lw, ly - 8, x + lw, ly + 8]
       if (!hot && taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue
@@ -577,7 +542,7 @@ export class Space3D {
     cam.lookAt(cl * Math.cos(this.skyLon / DEG), cl * Math.sin(this.skyLon / DEG), Math.sin(this.skyLat / DEG))
     cam.updateProjectionMatrix(); cam.updateMatrixWorld()
     cam.matrixWorldInverse.copy(cam.matrixWorld).invert()
-    this.gl.render(this.back, cam)
+    this.cine.render(this.going)
 
     // The ecliptic, the road all the planets keep close to.
     ctx.strokeStyle = 'rgba(170,188,246,.38)'; ctx.setLineDash([2, 6]); ctx.lineWidth = 1.2
