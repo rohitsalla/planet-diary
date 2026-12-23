@@ -23,10 +23,11 @@ export interface State {
   sweep: [number, number] | null
   draft: boolean
   findFrom: string // entry id, or 'map'
+  lab: string | null // the open experiment
 }
 let state: State = {
   phase: 'loading', selected: 'mars', observer: 'earth', trueDistances: false, trueSizes: false, follow: false, view: 'space', constellations: false,
-  tab: 'sky', waiting: false, notice: '', compare: null, entries: [], marks: [], sweep: null, draft: false, findFrom: 'map',
+  tab: 'sky', waiting: false, notice: '', compare: null, entries: [], marks: [], sweep: null, draft: false, findFrom: 'map', lab: null,
 }
 const subs = new Set<() => void>()
 export const get = () => state

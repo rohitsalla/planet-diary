@@ -43,6 +43,7 @@ export function SciencePanel() {
         <li>Yale Bright Star Catalogue, 5th edition (Hoffleit &amp; Warren 1991)</li>
         <li>Constellation lines from <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a> (BSD), borders from Roman 1987 via <a href="https://rhodesmill.org/skyfield/">Skyfield</a></li>
         <li>Planet surface maps by <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, resized</li>
+        <li>Nearby stars in the lab from the <a href="https://github.com/astronexus/HYG-Database">HYG database</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, trimmed to 130 light-years; cities from <a href="https://www.geonames.org/">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
         <li>Leap seconds from IERS via IANA, earlier clock offsets from USNO</li>
       </ul>
       <p className="quiet small">Data pack {m.pack_sha256.slice(0, 12)}, built {m.built.slice(0, 10)}.</p>

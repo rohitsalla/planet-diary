@@ -135,8 +135,9 @@ class Runtime {
       const n = nowJd()
       if (this.eph.ready(n)) this.jd = n
       else void this.eph.ensure(n).catch(() => {})
-    } else if (this.playing) this.advance(dt)
+    } else if (this.playing && !get().lab) this.advance(dt)
 
+    if (get().lab) { if (t - this.told > 1000) this.tell(); return } // the lab covers the map
     const moving = this.playing || !!this.warp || this.stale || this.space?.dirty || this.strip?.dirty
     if (moving || t - this.drawn > 400) {
       this.drawn = t
@@ -222,6 +223,7 @@ class Runtime {
   }
   private readLink(): number | null {
     const q = new URLSearchParams(location.hash.slice(1))
+    if (q.has('lab')) { set({ lab: q.get('lab') || 'flowers' }); history.replaceState(null, '', location.pathname + location.search); return null }
     const jd = Number(q.get('jd'))
     if (!q.has('jd') || !Number.isFinite(jd)) return null
     const known = (v: string | null): v is Body => !!v && Object.hasOwn(BODIES, v)

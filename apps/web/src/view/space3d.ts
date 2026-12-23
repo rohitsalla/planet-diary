@@ -80,7 +80,7 @@ class FatLine {
   }
 }
 
-function glowTexture() {
+export function glowTexture() {
   const c = document.createElement('canvas')
   c.width = c.height = 256
   const x = c.getContext('2d')!, g = x.createRadialGradient(128, 128, 0, 128, 128, 128)

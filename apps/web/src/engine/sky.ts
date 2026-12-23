@@ -9,6 +9,7 @@ const EPS = 84381.448 / 3600 / DEG // obliquity of the J2000 ecliptic
 const CE = Math.cos(EPS), SE = Math.sin(EPS)
 
 export const toEcliptic = (v: ArrayLike<number>): Vec => [v[0], CE * v[1] + SE * v[2], -SE * v[1] + CE * v[2]]
+export const fromEcliptic = (v: ArrayLike<number>): Vec => [v[0], CE * v[1] - SE * v[2], SE * v[1] + CE * v[2]]
 export const fromRaDec = (ra: number, dec: number): Vec => {
   const a = ra / DEG, d = dec / DEG
   return [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)]

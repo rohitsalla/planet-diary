@@ -30,6 +30,7 @@ a { color: #b9caff; }
 .link:hover { color: #fff; }
 
 .splash { height: 100%; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: radial-gradient(circle at 50% 45%, #18235e, var(--deep) 65%); }
+.splash.cover { position: fixed; inset: 0; z-index: 20; }
 .splash h1 { font: 400 46px/1.1 var(--serif); letter-spacing: -.02em; }
 
 .app { height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) 380px; }
@@ -184,7 +185,7 @@ th:first-child, td:first-child { padding-left: 0; text-align: left; }
   .hero .row { margin-top: 8px; }
   .views { right: 12px; top: 10px; }
   .views button { padding: 4px 10px; min-height: 30px; font-size: 14px; }
-  .zoom { right: 12px; top: 124px; grid-template-columns: auto auto; }
+  .zoom { right: 12px; top: 164px; grid-template-columns: auto auto; }
   .zoom .btn { min-width: 34px; min-height: 34px; }
   .zoom .reset { grid-column: 1 / -1; }
   .strip label { left: 6px; top: 6px; padding: 0; }

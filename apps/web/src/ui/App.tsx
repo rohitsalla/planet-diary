@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { BODIES } from '../bodies'
 import type { Body } from '../engine/ephemeris'
 import { formatDate, formatTime, formatWeekday } from '../engine/time'
@@ -11,6 +11,7 @@ import { SciencePanel } from './SciencePanel'
 import { SkyPanel } from './SkyPanel'
 import { TimeBar } from './TimeBar'
 
+const Lab = lazy(() => import('../lab/Lab'))
 const TABS: [Tab, string][] = [['sky', 'Planets'], ['find', 'Find again'], ['diary', 'Diary'], ['science', 'Science']]
 const OBSERVERS: Body[] = ['earth', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']
 
@@ -28,7 +29,7 @@ export function App() {
 }
 
 function Main() {
-  const tab = useStore((s) => s.tab), compare = useStore((s) => s.compare), notice = useStore((s) => s.notice), waiting = useStore((s) => s.waiting)
+  const tab = useStore((s) => s.tab), compare = useStore((s) => s.compare), notice = useStore((s) => s.notice), lab = useStore((s) => s.lab), waiting = useStore((s) => s.waiting)
   const space = useRef<HTMLCanvasElement>(null), over = useRef<HTMLCanvasElement>(null), strip = useRef<HTMLCanvasElement>(null)
   const [flat, setFlat] = useState(false)
   useEffect(() => {
@@ -39,7 +40,7 @@ function Main() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
-      if (e.ctrlKey || e.metaKey || e.altKey || get().compare || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return
+      if (e.ctrlKey || e.metaKey || e.altKey || get().compare || get().lab || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return
       if (e.key === ' ' && el.tagName !== 'BUTTON') runtime.toggle()
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') void runtime.step((e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 30 : 1))
       else if (e.key === 'n') void runtime.now()
@@ -50,7 +51,8 @@ function Main() {
     return () => removeEventListener('keydown', key)
   }, [])
   return (
-    <div className="app">
+    <>
+    <div className="app" inert={!!lab}>
       <div className="stage">
         <div className="space">
           <canvas ref={space} className="gl" aria-label="3D view of the Solar System. The Planets tab lists the same positions as text." role="img" />
@@ -75,9 +77,11 @@ function Main() {
           {tab === 'science' && <SciencePanel />}
         </div>
       </aside>
-      {notice && <p className="notice" role="status">{notice}</p>}
+      {notice && !lab && <p className="notice" role="status">{notice}</p>}
       {compare && <Compare c={compare} />}
     </div>
+    {lab && <Suspense fallback={<div className="splash cover"><p role="status">Opening the lab…</p></div>}><Lab id={lab} /></Suspense>}
+    </>
   )
 }
 
@@ -96,6 +100,7 @@ function Hero() {
       <p className="date"><span>{formatWeekday(t.jd)}</span>{formatDate(t.jd)}</p>
       <p className="clock"><b className={t.live ? 'live' : ''}>{how}</b> {formatTime(t.jd, t.live)} <span title={st.why}>{t.travelling ? 'Illustrative' : st.word}</span></p>
       <div className="row">
+        <button className="btn primary" onClick={() => set({ lab: 'flowers' })}>Open the lab</button>
         <button className="btn" onClick={() => set({ tab: 'diary', draft: true })}>Save this sky</button>
         <button className="btn" onClick={() => void share()}>Copy link</button>
       </div>
